@@ -85,9 +85,11 @@ Jenisnya ditentukan dari arah perpindahan `dx`, `dy` (dalam S, `dy` positif = na
 | Jenis | Syarat arah |
 | --- | --- |
 | Uppercut | `dy` > `|dx|` (lebih banyak naik daripada ke samping) |
-| Hook | `|dx|` ≥ `dy`, dan arah `dx` menuju tengah badan: tangan kanan bergerak ke kiri pemain (`dx` < 0), tangan kiri ke kanan (`dx` > 0) |
+| Hook | `|dx|` ≥ `|dy|` (lebih banyak ke samping daripada naik atau turun), dan arah `dx` menuju tengah badan: tangan kanan bergerak ke kiri pemain (`dx` < 0), tangan kiri ke kanan (`dx` > 0) |
 
-Gerakan yang tidak cocok dengan salah satunya diabaikan (misalnya menarik tangan ke luar).
+Gerakan yang tidak cocok dengan salah satunya diabaikan (misalnya menarik tangan ke luar, atau menurunkan tangan dari guard).
+
+Hook dan uppercut hanya membaca frame sejak tangan siap lagi (bagian 4.3). Gerakan menarik tangan setelah pukulan sebelumnya tidak ikut dihitung, supaya tangan yang naik kembali ke guard tidak terbaca sebagai uppercut.
 
 ### 4.3 Jeda antar pukulan (re-arm)
 
@@ -95,7 +97,7 @@ Setelah satu pukulan tercatat, tangan yang sama baru bisa mencatat pukulan berik
 - sudah lewat 250 ms, **dan**
 - `ext` sudah turun lagi ke ≤ 0,75 (tangan ditarik kembali).
 
-Riwayat tangan itu dikosongkan setelah pukulan tercatat, supaya satu gerakan tidak terhitung dua kali.
+Riwayat tangan itu dikosongkan setelah pukulan tercatat, supaya satu gerakan tidak terhitung dua kali. Selama jeda, frame tetap dicatat ke riwayat, sehingga awal tarikan tangan bisa menjadi titik awal pukulan lurus berikutnya (jab beruntun yang cepat tetap terhitung).
 
 ### 4.4 Tenaga pukulan (power)
 
