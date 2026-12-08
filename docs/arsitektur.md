@@ -45,6 +45,7 @@ packages/shared/src/
   punch.ts         createPunchDetector(calib)
   resolve.ts       resolvePunch(), computeDamage()
   match.ts         class Match (wasit)
+  feed.ts          createPlayerFeed(calib): saring frame -> detektor + bodyView
   protocol.ts      tipe pesan klien <-> server
   wire.ts          encode/decode frame pose ringkas
   index.ts         ekspor semua
@@ -59,13 +60,15 @@ apps/server/src/
   clock.ts         waktu server
 
 apps/web/src/
-  main.ts          titik masuk, router
-  router.ts
-  pages/           home.ts, practice.ts, lobby.ts, room.ts
-  camera/          camera.ts (getUserMedia), pose-tracker.ts (MediaPipe -> PoseFrame)
-  net/             socket.ts, rtc.ts (WebRTC), clock-sync.ts
-  game/            hud.ts, effects.ts, sound.ts, calibration-flow.ts, practice-game.ts
-  ui/              komponen kecil (button, bars, toast)
+  main.ts          titik masuk, pilih halaman per rute
+  router.ts        matchRoute (murni) + startRouter
+  pages/           home.ts, practice.ts, soon.ts (sementara untuk lobi/room); lobby.ts, room.ts di F3
+  camera/          landmarks.ts (MediaPipe -> PoseFrame, murni), camera.ts (getUserMedia),
+                   pose-tracker.ts (PoseLandmarker, GPU lalu CPU), camera-source.ts,
+                   demo-source.ts (gerakan buatan ?demo=1), source.ts (tipe PoseSource)
+  game/            calibration-flow.ts, practice-engine.ts, draw.ts, debug-metrics.ts,
+                   recorder.ts, debug-panel.ts; hud.ts, effects.ts, sound.ts di F4/F6
+  net/             socket.ts, rtc.ts (WebRTC), clock-sync.ts (F3)
   styles/          tokens.css, base.css, screens.css
 ```
 

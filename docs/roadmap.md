@@ -6,7 +6,7 @@ Setiap fase menghasilkan sesuatu yang bisa dicoba sendiri. Setiap fase di-commit
 | --- | --- | --- | --- |
 | F0 ✅ | Fondasi monorepo | `npm test` dan `npm run typecheck` jalan di root | [plans/2026-12-08-f0-f1-mesin-mekanik.md](plans/2026-12-08-f0-f1-mesin-mekanik.md) |
 | F1 ✅ | Mesin mekanik | Semua aturan di `docs/mekanik.md` teruji di `packages/shared` | [plans/2026-12-08-f0-f1-mesin-mekanik.md](plans/2026-12-08-f0-f1-mesin-mekanik.md) |
-| F2 | Kamera, pose, latihan | Buka `/latihan`, kalibrasi, pukul target, panel debug | ditulis setelah F1 |
+| F2 ✅ | Kamera, pose, latihan | Buka `/latihan`, kalibrasi, pukul target, panel debug | [plans/2026-12-08-f2-kamera-pose-latihan.md](plans/2026-12-08-f2-kamera-pose-latihan.md) |
 | F3 | Room dan video | Dua browser masuk room lewat kode/link dan saling melihat video | ditulis setelah F2 |
 | F4 | Pertandingan online | Wasit server: HP, stamina, ronde, KO, HUD dan efek di kedua layar | ditulis setelah F3 |
 | F5 | Lawan acak dan keamanan | Antrean, video kabur, tampilkan video, lapor, blokir, 18+ | ditulis setelah F4 |
@@ -25,10 +25,17 @@ Setiap fase menghasilkan sesuatu yang bisa dicoba sendiri. Setiap fase di-commit
 - Setiap contoh angka di `docs/mekanik.md` punya tes yang membuktikannya.
 
 ### F2 Kamera, pose, latihan
-Bekal dari review akhir F1 (dikerjakan di awal F2):
-- Tugas pertama: `createPlayerFeed(calib)` di `packages/shared` yang menyaring frame sebelum masuk detektor dan wasit (buang frame dengan waktu mundur atau tidak masuk akal, `null` kalau tidak terlacak, hitung lama tidak terlacak untuk jeda 5 detik), plus tes aliran frame → detektor → `Match`.
-- Tulis aturan posisi target badan kiri/tengah/kanan untuk latihan di `docs/mekanik.md` §11, lalu masukkan semua angka §11 ke `RULES`.
-- Lengkapi tes batas (0,6 / 1,2 / −0,3 / −0,6 / guard 0,9 / terlacak 0,5) dan perluas `typecheck` ke `apps/web`.
+Hasil F2:
+- Selesai dan teruji: `createPlayerFeed`, kerangka web (router, beranda, gaya), konversi MediaPipe, sumber kamera dan demo, alur kalibrasi, mesin latihan, halaman `/latihan` dengan panel `?debug=1` dan rekaman JSON. 147 tes lulus.
+- Diperiksa di browser dengan `/latihan?demo=1&debug=1`: kalibrasi, hitung mundur, sesi 60 detik, "Hindari!", layar hasil, Ulangi, rekaman, halaman sementara.
+- Keputusan dari review akhir: `iy` memakai satuan lebar gambar (mekanik bagian 1), dan saat tidak ada orang di kamera dikirim frame kosong (`v` = 0) supaya jeda 5 detik bisa jalan.
+- Perlu diuji pengguna dengan kamera asli (mode demo tidak bisa membuktikannya): PoseLandmarker minimal 24 fps (lihat `fps` di panel debug), kalibrasi menolak posisi tidak lengkap, pukulan asli terdeteksi. Di bawah sekitar 24 fps pukulan cepat bisa terlewat.
+- Simpan 2–3 rekaman dari panel debug sebagai fixture tes di F3/F4, lalu cek ulang ambang bagian 3, 5, dan 11 dengan data asli.
+
+Ditunda dari review F2:
+- F3: nama panggilan juga disimpan saat mengetik; jumlah frame minimal untuk kalibrasi; logika loop halaman dipindah ke pengendali murni yang bisa dites.
+- F4: server memvalidasi nilai sendi dan membatasi `t` terhadap waktu terima; batas laju frame per pemain; penilaian "Hindari!" memakai waktu frame, bukan view terakhir.
+- F6: fokus dan scroll saat pindah halaman, pengumuman poin untuk pembaca layar, kanvas tajam di layar HiDPI, warna target diambil dari token CSS.
 
 - PoseLandmarker jalan minimal 24 fps di laptop pengembang.
 - Kalibrasi memakai panduan siluet dan menolak posisi yang tidak lengkap.
