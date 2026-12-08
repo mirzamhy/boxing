@@ -6,7 +6,7 @@ export type Joint = (typeof JOINTS)[number];
 
 export interface JointSample {
   ix: number; // gambar 0..1, naik ke kanan pemain
-  iy: number; // gambar 0..1, naik ke bawah
+  iy: number; // gambar, satuan lebar gambar (0 sampai tinggi/lebar), naik ke bawah
   wx: number; // dunia meter, ke kanan pemain
   wy: number; // dunia meter, ke atas
   wz: number; // dunia meter, ke depan (arah kamera)

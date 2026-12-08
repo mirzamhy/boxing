@@ -133,6 +133,7 @@ export function mountPractice(root: HTMLElement): () => void {
       phase = 'error';
       calibBar.hidden = true;
       source?.close();
+      source = null;
       say('Ada masalah dengan kamera. Muat ulang halaman lalu coba lagi.');
     }
   }
