@@ -1,0 +1,217 @@
+# Mekanik permainan
+
+Dokumen ini adalah sumber kebenaran untuk aturan main. Setiap angka di sini punya padanan di `packages/shared/src/rules.ts`. Kalau angka diubah, ubah keduanya.
+
+## 1. Data yang dibaca dari kamera
+
+Browser menjalankan MediaPipe Pose Landmarker. Dari 33 titik yang dihasilkan, Jotos memakai 9 sendi:
+
+`nose`, `lShoulder`, `rShoulder`, `lElbow`, `rElbow`, `lWrist`, `rWrist`, `lHip`, `rHip`
+
+Setiap sendi punya dua jenis koordinat:
+
+| Jenis | Satuan | Arah | Dipakai untuk |
+| --- | --- | --- | --- |
+| Gambar (`ix`, `iy`) | 0 sampai 1 dari lebar/tinggi gambar | `ix` naik ke arah **kanan pemain sendiri**, `iy` naik ke **bawah** | Posisi kepala, guard, arah pukulan, hook, uppercut |
+| Dunia (`wx`, `wy`, `wz`) | meter, titik nol di tengah pinggul | `wx` ke kanan pemain, `wy` ke atas, `wz` ke depan (ke arah kamera) | Panjang lengan, pukulan lurus ke kamera |
+
+Ditambah `v`: tingkat keyakinan bahwa sendi itu terlihat (0 sampai 1).
+
+Kenapa perlu koordinat dunia: pukulan lurus ke arah kamera hampir tidak menggeser tangan di gambar 2D, karena tangan bergerak menjauh dari badan ke arah lensa. Koordinat dunia memberi kedalaman, jadi lengan yang lurus ke depan tetap terukur.
+
+Browser mengubah koordinat mentah MediaPipe ke arah di atas sebelum dikirim (gambar kamera depan terbalik kiri-kanan, sumbu `y` dunia MediaPipe mengarah ke bawah). Setelah itu semua kode aturan memakai arah yang sama.
+
+## 2. Kalibrasi
+
+Sebelum main, pemain berdiri dalam posisi siap (kedua tangan di depan dagu) selama 3 detik. Kepala sampai pinggang harus terlihat, dan semua 9 sendi harus punya `v` minimal 0,5.
+
+Dari frame-frame itu dihitung rata-rata:
+
+| Nilai | Cara hitung | Contoh |
+| --- | --- | --- |
+| `shoulderImg` | jarak bahu kiri ke bahu kanan di gambar | 0,20 (bahu memenuhi 20% lebar gambar) |
+| `noseX`, `noseY` | posisi hidung di gambar saat netral | 0,50 dan 0,30 |
+| `armLength` | panjang lengan atas + lengan bawah (dunia), rata-rata kiri dan kanan | 0,60 m |
+
+Mulai sini, satuan jarak di gambar adalah **S** = satu lebar bahu pemain itu sendiri. Pemain yang berdiri jauh dari kamera (badan kecil di gambar) dan yang dekat (badan besar) dinilai dengan ukuran yang sama.
+
+Contoh: hidung bergeser 0,12 ke kanan di gambar, `shoulderImg` = 0,20. Pergeseran itu = 0,12 / 0,20 = **0,6 S**.
+
+## 3. Bertahan
+
+### 3.1 Posisi kepala
+
+`headOffset.x` = (hidung sekarang − hidung netral) di sumbu x, dalam S. Positif berarti kepala bergeser ke kanan pemain.
+`headOffset.y` = sama di sumbu y, tapi dibalik supaya positif berarti naik. Menunduk menghasilkan nilai negatif.
+
+| Gerakan | Syarat |
+| --- | --- |
+| Slip kiri / kanan | `headOffset.x` lebih dari 0,6 S ke salah satu sisi (efeknya dinilai per pukulan, lihat bagian 5) |
+| Duck | `headOffset.y` ≤ −0,6 S. Semua pukulan ke kepala meleset |
+
+### 3.2 Guard
+
+Guard aktif kalau **kedua** pergelangan tangan memenuhi dua syarat sekaligus:
+1. berada di atas garis bahu (di gambar, `iy` pergelangan lebih kecil dari rata-rata `iy` kedua bahu);
+2. jaraknya ke hidung paling jauh 0,9 S.
+
+Guard tidak membuat pukulan meleset, tapi mengurangi damage (bagian 6) dan menghabiskan stamina pemain yang bertahan.
+
+## 4. Deteksi pukulan
+
+Setiap tangan punya detektor sendiri. Detektor membaca frame satu per satu dan menyimpan riwayat 300 ms terakhir.
+
+### 4.1 Pukulan lurus (jab / straight)
+
+Ekstensi lengan `ext` = jarak pergelangan ke bahu (koordinat dunia) ÷ `armLength`. Saat guard nilainya sekitar 0,3. Lengan lurus penuh nilainya sekitar 1,0.
+
+Pukulan lurus terhitung kalau:
+1. `ext` sekarang ≥ 0,90, dan
+2. dalam 300 ms terakhir pernah ada frame dengan `ext` ≤ 0,65, dan
+3. sudut siku sekarang ≥ 140° (lengan hampir lurus).
+
+Contoh: frame t=0 ms `ext` 0,33 (guard), t=50 `ext` 0,62, t=100 `ext` 0,94 dengan siku 172°. Syarat 1 sampai 3 terpenuhi di t=100, jadi pukulan lurus tercatat di t=100.
+
+### 4.2 Hook dan uppercut
+
+Hook dan uppercut dilempar dengan siku menekuk, jadi `ext` tidak pernah sampai 0,9. Keduanya dideteksi dari gerakan pergelangan di gambar:
+
+1. pergelangan berpindah minimal 1,2 S dalam 250 ms terakhir, dan
+2. sudut siku sekarang antara 60° dan 140°.
+
+Jenisnya ditentukan dari arah perpindahan `dx`, `dy` (dalam S, `dy` positif = naik):
+
+| Jenis | Syarat arah |
+| --- | --- |
+| Uppercut | `dy` > `|dx|` (lebih banyak naik daripada ke samping) |
+| Hook | `|dx|` ≥ `dy`, dan arah `dx` menuju tengah badan: tangan kanan bergerak ke kiri pemain (`dx` < 0), tangan kiri ke kanan (`dx` > 0) |
+
+Gerakan yang tidak cocok dengan salah satunya diabaikan (misalnya menarik tangan ke luar).
+
+### 4.3 Jeda antar pukulan (re-arm)
+
+Setelah satu pukulan tercatat, tangan yang sama baru bisa mencatat pukulan berikutnya kalau:
+- sudah lewat 250 ms, **dan**
+- `ext` sudah turun lagi ke ≤ 0,75 (tangan ditarik kembali).
+
+Riwayat tangan itu dikosongkan setelah pukulan tercatat, supaya satu gerakan tidak terhitung dua kali.
+
+### 4.4 Tenaga pukulan (power)
+
+Nilai 0,5 sampai 1,0 dari kecepatan:
+- lurus: kecepatan naiknya `ext` per detik, dibagi 4,0, dibatasi ke 0,5 sampai 1,0;
+- hook dan uppercut: kecepatan pergelangan di gambar (S per detik), dibagi 8,0, dibatasi ke 0,5 sampai 1,0.
+
+Contoh: `ext` naik dari 0,62 ke 0,94 dalam 50 ms = 0,32 / 0,05 = 6,4 per detik. 6,4 / 4,0 = 1,6, dibatasi jadi **1,0**.
+
+### 4.5 Arah bidik (aim)
+
+Saat pukulan tercatat, posisi pergelangan diukur dari titik tengah kedua bahu (saat itu), dalam S:
+- `aimX` positif = di sisi kanan pemain yang memukul;
+- `aimY` positif = di atas garis bahu.
+
+Pukulan lurus tangan kanan biasanya punya `aimX` sekitar +0,5 (tepat di depan bahu kanan).
+
+## 5. Kena atau meleset
+
+Waktu tempuh pukulan adalah **150 ms**. Server menilai pukulan 150 ms setelah pukulan tercatat, memakai pose terbaru pemain yang bertahan pada saat itu. Dalam 150 ms itu pemain yang bertahan bisa melihat pukulan di video dan menghindar.
+
+### 5.1 Zona
+
+- `aimY` ≥ −0,3 → pukulan ke **kepala**.
+- `aimY` < −0,3 → pukulan ke **badan**.
+
+### 5.2 Pukulan ke kepala
+
+Kedua pemain saling berhadapan. Sisi kanan penyerang berhadapan dengan sisi kiri lawan. Karena itu posisi kepala lawan dibalik tandanya dulu sebelum dibandingkan:
+
+> Kena kalau `|aimX + headOffset.x lawan|` ≤ 0,6 **dan** lawan tidak duck (`headOffset.y` > −0,6).
+
+Contoh dengan straight kanan, `aimX` = +0,5:
+
+| Lawan | `headOffset.x` | Hitungan | Hasil |
+| --- | --- | --- | --- |
+| Diam di tengah | 0 | `|0,5 + 0|` = 0,5 | Kena |
+| Slip ke kanan dirinya | +0,7 | `|0,5 + 0,7|` = 1,2 | Meleset |
+| Slip ke kiri dirinya | −0,7 | `|0,5 − 0,7|` = 0,2 | Kena (masuk ke jalur pukulan) |
+| Duck | 0, `y` = −0,8 | | Meleset |
+
+Jadi menghindar harus ke arah yang benar, seperti tinju sungguhan.
+
+### 5.3 Pukulan ke badan
+
+Kena kalau `|aimX|` ≤ 1,2. Slip dan duck tidak menyelamatkan badan. Damage-nya lebih kecil (bagian 6).
+
+### 5.4 Pemain keluar dari frame
+
+Kalau sendi pemain yang bertahan tidak terbaca saat pukulan dinilai, dia dianggap berdiri di tengah tanpa guard. Keluar dari frame tidak bisa dipakai untuk kabur.
+
+## 6. Damage
+
+```
+damage = dasar × power × zona × guard × counter × lemah
+```
+
+| Faktor | Nilai |
+| --- | --- |
+| Dasar | lurus 7, hook 9, uppercut 11 |
+| Zona | kepala 1,0, badan 0,7 |
+| Guard lawan | kepala 0,2, badan 0,5, tanpa guard 1,0 |
+| Counter | 1,3 kalau pukulan lawan meleset dalam 500 ms sebelum pukulan ini dinilai, selain itu 1,0 |
+| Lemah | 0,4 kalau stamina penyerang tidak cukup saat memukul, selain itu 1,0 |
+
+Hasil dibulatkan ke 1 angka di belakang koma.
+
+Contoh: hook kanan, power 0,8, ke kepala, lawan guard, bukan counter, stamina cukup: 9 × 0,8 × 1,0 × 0,2 × 1,0 × 1,0 = **1,4**.
+Contoh: uppercut, power 1,0, ke kepala, lawan tanpa guard, counter: 11 × 1,0 × 1,0 × 1,0 × 1,3 = **14,3**.
+
+## 7. Stamina
+
+- Maksimal 100, kembali penuh di awal setiap ronde.
+- Biaya: lurus 6, hook 8, uppercut 10.
+- Kalau stamina kurang dari biaya, pukulan tetap dilempar tapi dihitung **lemah** (damage × 0,4) dan stamina jadi 0.
+- Bertahan dengan guard saat terkena pukulan mengurangi stamina pemain yang bertahan sebanyak 3.
+- Pulih 8 per detik, tapi baru mulai pulih 600 ms setelah pukulan terakhir pemain itu.
+
+Contoh: 12 pukulan lurus beruntun menghabiskan 72 stamina. Diam 5 detik memulihkan 8 × (5 − 0,6) = 35,2.
+
+## 8. Batas kecepatan memukul
+
+Server menolak pukulan keenam dan seterusnya dalam 1 detik dari pemain yang sama. Ini menahan gerakan asal-asalan dan klien yang dicurangi.
+
+## 9. Ronde, knockdown, KO
+
+| Aturan | Nilai |
+| --- | --- |
+| Jumlah ronde | 3 |
+| Lama ronde | 90 detik |
+| Istirahat | 30 detik |
+| HP awal | 100, tidak pulih antar ronde |
+
+### Knockdown
+
+- HP mencapai 0 → pemain **jatuh** (knockdown). Waktu ronde berhenti selama ada pemain yang jatuh.
+- Selama jatuh, pukulan dari dan ke pemain itu tidak dihitung.
+- Untuk bangun: angkat guard dan tahan **1,5 detik** tanpa putus, dalam 10 detik sejak jatuh. Setelah bangun HP menjadi 35.
+- Tidak bangun dalam 10 detik → **KO**, lawan menang.
+- Jatuh 3 kali dalam satu pertandingan → **TKO**, lawan menang.
+
+### Menang angka
+
+Kalau ronde 3 selesai tanpa KO, pemenang adalah yang mengumpulkan total damage lebih besar ke lawan. Kalau sama persis, hasilnya seri.
+
+## 10. Kejujuran dan kualitas data
+
+Server membuang frame pose yang:
+- waktunya mundur dibanding frame sebelumnya dari pemain yang sama;
+- punya panjang lengan atas atau bawah lebih dari 1,5 kali hasil kalibrasi (tanda deteksi pose kacau).
+
+Kalau sendi utama (hidung dan kedua bahu) tidak terbaca selama 5 detik berturut-turut, pertandingan dijeda untuk kedua pemain sampai 30 detik. Lewat dari itu, pemain yang hilang dinyatakan kalah.
+
+## 11. Mode latihan
+
+- Sesi 60 detik.
+- Target muncul di salah satu dari 6 posisi (kepala kiri, kepala tengah, kepala kanan, badan kiri, badan tengah, badan kanan) dan meminta jenis pukulan tertentu (warna: lurus putih, hook kuning, uppercut biru).
+- Target hilang setelah 1,2 detik. Kena di posisi dan jenis yang benar: +10 poin, ditambah bonus kecepatan sampai +5.
+- Setiap 8 sampai 12 detik muncul tanda "Hindari!" dari kiri, kanan, atau atas. Pemain punya 0,6 detik untuk slip ke arah yang aman atau duck. Berhasil +15, gagal −10.
+- Posisi target memakai aturan bagian 5, dengan target diperlakukan sebagai kepala lawan yang diam.
