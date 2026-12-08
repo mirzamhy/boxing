@@ -67,6 +67,28 @@ describe('knockdown', () => {
     expect(ev.map((e) => e.type)).toEqual(['hit', 'knockdown', 'matchEnd']);
     expect(ev[2]).toEqual({ type: 'matchEnd', winner: 'a', method: 'tko', t: 1150 });
   });
+
+  it('knockdown pas di akhir ronde: ronde baru berakhir setelah pemain bangun', () => {
+    const m = new Match(0);
+    m.players.b.hp = 5;
+    m.punch('a', jab, 89_900);
+    expect(m.tick(90_050, views()).map((e) => e.type)).toEqual(['hit', 'knockdown']);
+    expect(m.phase).toBe('round');
+    expect(m.tick(91_000, views(guard))).toEqual([]);
+    expect(m.tick(92_500, views(guard))).toEqual([
+      { type: 'getup', player: 'b', t: 92_500 },
+      { type: 'roundEnd', round: 1, t: 92_500 },
+    ]);
+    expect(m.players.b.hp).toBe(35);
+  });
+
+  it('pukulan yang masih di jalan dibuang saat lawan jatuh', () => {
+    const m = knockDownB(); // b.hp 5, a memukul di 1000
+    m.punch('a', jab, 1010);
+    const ev = m.tick(1160, views());
+    expect(ev.map((e) => e.type)).toEqual(['hit', 'knockdown']);
+    expect(m.players.a.stats.landed).toBe(1);
+  });
 });
 
 describe('ronde', () => {

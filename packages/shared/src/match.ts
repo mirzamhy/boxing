@@ -181,7 +181,7 @@ export class Match {
   }
 
   private updatePhase(now: number, events: MatchEvent[]): void {
-    if (this.phase === 'round' && now >= this.phaseEndsAt) {
+    if (this.phase === 'round' && !this.players.a.down && !this.players.b.down && now >= this.phaseEndsAt) {
       events.push({ type: 'roundEnd', round: this.round, t: now });
       this.pending = [];
       if (this.round >= M.rounds) {
