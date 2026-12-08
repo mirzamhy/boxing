@@ -182,7 +182,7 @@ Contoh: 12 pukulan lurus beruntun menghabiskan 72 stamina. Diam 5 detik memulihk
 
 ## 8. Batas kecepatan memukul
 
-Server menolak pukulan keenam dan seterusnya dalam 1 detik dari pemain yang sama. Ini menahan gerakan asal-asalan dan klien yang dicurangi.
+Server menolak pukulan keenam dan seterusnya dalam 1 detik (`windowMs` = 1000 ms) dari pemain yang sama. Ini menahan gerakan asal-asalan dan klien yang dicurangi.
 
 ## 9. Ronde, knockdown, KO
 
@@ -200,6 +200,8 @@ Server menolak pukulan keenam dan seterusnya dalam 1 detik dari pemain yang sama
 - Untuk bangun: angkat guard dan tahan **1,5 detik** tanpa putus, dalam 10 detik sejak jatuh. Setelah bangun HP menjadi 35.
 - Tidak bangun dalam 10 detik → **KO**, lawan menang.
 - Jatuh 3 kali dalam satu pertandingan → **TKO**, lawan menang.
+
+- Pukulan yang masih melayang saat pemain jatuh atau ronde berakhir dibuang, dan stamina-nya tidak dikembalikan.
 
 ### Menang angka
 

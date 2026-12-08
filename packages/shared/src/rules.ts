@@ -27,6 +27,7 @@ export const RULES = {
     counter: 1.3,
     counterWindowMs: 500,
     weak: 0.4,
+    decimals: 1,
   },
   stamina: {
     max: 100,
@@ -35,7 +36,7 @@ export const RULES = {
     regenPerSec: 8,
     regenDelayMs: 600,
   },
-  rate: { maxPunchesPerSec: 5 },
+  rate: { maxPunchesPerSec: 5, windowMs: 1000 },
   match: {
     rounds: 3,
     roundMs: 90_000,

@@ -41,11 +41,16 @@ export interface DamageInput {
 // Toleransi galat floating point supaya 2,45 dibulatkan ke 2,5, bukan 2,4.
 const ROUND_EPS = 1e-9;
 
+export function roundScore(x: number): number {
+  const f = 10 ** RULES.damage.decimals;
+  return Math.round(x * f + ROUND_EPS) / f;
+}
+
 export function computeDamage(i: DamageInput): number {
   const D = RULES.damage;
   const zone = i.zone === 'body' ? D.body : 1;
   const guard = i.blocked ? (i.zone === 'head' ? D.guardHead : D.guardBody) : 1;
   const raw =
     D.base[i.kind] * i.power * zone * guard * (i.counter ? D.counter : 1) * (i.weak ? D.weak : 1);
-  return Math.round(raw * 10 + ROUND_EPS) / 10;
+  return roundScore(raw);
 }

@@ -71,4 +71,28 @@ describe('Match: pukulan', () => {
     m.tick(5000, views());
     expect(m.players.a.stamina).toBeCloseTo(63.2, 6);
   });
+
+  it('batas laju: 5 pukulan dalam 1 detik diterima, jendela tepat 1000 ms', () => {
+    const m = new Match(0);
+    const ok = [1000, 1200, 1400, 1600, 1800].map((t) => m.punch('a', jab(), t));
+    expect(ok).toEqual([true, true, true, true, true]);
+    expect(m.punch('a', jab(), 1999)).toBe(false);
+    expect(m.punch('a', jab(), 2000)).toBe(true);
+  });
+
+  it('input pukulan tidak sah ditolak tanpa biaya', () => {
+    const m = new Match(0);
+    const bad = [
+      jab({ power: NaN }),
+      jab({ power: 2 }),
+      jab({ power: 0.1 }),
+      jab({ aimX: Infinity }),
+      jab({ aimY: NaN }),
+      jab({ kind: 'kick' as never }),
+    ];
+    for (const p of bad) expect(m.punch('a', p, 1000)).toBe(false);
+    expect(m.players.a.stamina).toBe(100);
+    expect(m.players.a.recentPunches).toEqual([]);
+    expect(m.players.a.stats.thrown).toBe(0);
+  });
 });

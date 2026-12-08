@@ -1,6 +1,6 @@
 import type { BodyView } from './body';
 import type { PunchEvent, PunchKind } from './punch';
-import { computeDamage, resolvePunch, type Zone } from './resolve';
+import { computeDamage, resolvePunch, roundScore, type Zone } from './resolve';
 import { RULES } from './rules';
 
 export type PlayerId = 'a' | 'b';
@@ -69,10 +69,13 @@ export class Match {
 
   punch(attacker: PlayerId, p: PunchEvent, now: number): boolean {
     if (this.phase !== 'round') return false;
+    if (!Object.hasOwn(S.cost, p.kind)) return false;
+    if (!Number.isFinite(p.power) || !Number.isFinite(p.aimX) || !Number.isFinite(p.aimY)) return false;
+    if (p.power < RULES.punch.minPower || p.power > 1) return false;
     const me = this.players[attacker];
     if (me.down || this.players[other(attacker)].down) return false;
 
-    me.recentPunches = me.recentPunches.filter((t) => now - t < 1000);
+    me.recentPunches = me.recentPunches.filter((t) => now - t < RULES.rate.windowMs);
     if (me.recentPunches.length >= RULES.rate.maxPunchesPerSec) return false;
     me.recentPunches.push(now);
 
@@ -185,8 +188,8 @@ export class Match {
       events.push({ type: 'roundEnd', round: this.round, t: now });
       this.pending = [];
       if (this.round >= M.rounds) {
-        const a = Math.round(this.players.a.score * 10);
-        const b = Math.round(this.players.b.score * 10);
+        const a = roundScore(this.players.a.score);
+        const b = roundScore(this.players.b.score);
         this.end(a === b ? 'draw' : a > b ? 'a' : 'b', 'points', now, events);
       } else {
         this.phase = 'rest';
