@@ -1,6 +1,6 @@
 // Padanan angka di docs/mekanik.md. Ubah keduanya bersamaan.
 export const RULES = {
-  calib: { minVisibility: 0.5, minShoulderImg: 0.05, minSegment: 0.15, maxSegment: 0.5 },
+  calib: { minVisibility: 0.5, minShoulderImg: 0.05, minSegment: 0.15, maxSegment: 0.5, holdMs: 3000 },
   defense: { duckY: -0.6, guardMaxNoseDist: 0.9, plausibleFactor: 1.5 },
   punch: {
     historyMs: 300,
@@ -46,5 +46,23 @@ export const RULES = {
     getUpGuardMs: 1_500,
     countMs: 10_000,
     maxKnockdowns: 3,
+  },
+  tracking: { pauseAfterMs: 5000, forfeitAfterMs: 30_000 },
+  practice: {
+    sessionMs: 60_000,
+    targetLifeMs: 1200,
+    targetGapMs: 300,
+    hitPoints: 10,
+    speedBonusMax: 5,
+    targetRadius: 0.5,
+    headY: 0.3,
+    bodyY: -0.8,
+    laneX: 0.6,
+    dodgeMinMs: 8000,
+    dodgeMaxMs: 12_000,
+    dodgeWindowMs: 600,
+    dodgeOk: 15,
+    dodgeFail: -10,
+    slipX: 0.6,
   },
 } as const;
