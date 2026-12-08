@@ -55,4 +55,10 @@ describe('computeDamage', () => {
   it('lurus counter = 9,1', () => {
     expect(computeDamage({ ...base, kind: 'straight', counter: true })).toBe(9.1);
   });
+  it('pembulatan setengah naik: lurus power 0,5 ke badan = 2,5', () => {
+    expect(computeDamage({ ...base, kind: 'straight', power: 0.5, zone: 'body' })).toBe(2.5);
+  });
+  it('pembulatan setengah naik: hook power 0,95 = 8,6', () => {
+    expect(computeDamage({ ...base, kind: 'hook', power: 0.95 })).toBe(8.6);
+  });
 });
