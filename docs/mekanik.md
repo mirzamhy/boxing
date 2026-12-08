@@ -31,7 +31,8 @@ Dari frame-frame itu dihitung rata-rata:
 | --- | --- | --- |
 | `shoulderImg` | jarak bahu kiri ke bahu kanan di gambar | 0,20 (bahu memenuhi 20% lebar gambar) |
 | `noseX`, `noseY` | posisi hidung di gambar saat netral | 0,50 dan 0,30 |
-| `armLength` | panjang lengan atas + lengan bawah (dunia), rata-rata kiri dan kanan | 0,60 m |
+| `upperArm`, `foreArm` | panjang lengan atas dan lengan bawah (dunia), rata-rata kiri dan kanan | 0,30 m dan 0,30 m |
+| `armLength` | `upperArm` + `foreArm` | 0,60 m |
 
 Mulai sini, satuan jarak di gambar adalah **S** = satu lebar bahu pemain itu sendiri. Pemain yang berdiri jauh dari kamera (badan kecil di gambar) dan yang dekat (badan besar) dinilai dengan ukuran yang sama.
 
