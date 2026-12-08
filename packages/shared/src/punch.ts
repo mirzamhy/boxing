@@ -18,7 +18,7 @@ export interface PunchDetector {
 }
 
 interface Sample { t: number; ext: number; x: number; y: number }
-interface HandState { history: Sample[]; armed: boolean; lastFire: number }
+interface HandState { history: Sample[]; armed: boolean; lastFire: number; armedAt: number }
 interface Detected { kind: PunchKind; power: number }
 
 const P = RULES.punch;
@@ -29,8 +29,8 @@ function clampPower(x: number): number {
 
 export function createPunchDetector(c: Calibration): PunchDetector {
   const hands: Record<Side, HandState> = {
-    left: { history: [], armed: true, lastFire: -Infinity },
-    right: { history: [], armed: true, lastFire: -Infinity },
+    left: { history: [], armed: true, lastFire: -Infinity, armedAt: -Infinity },
+    right: { history: [], armed: true, lastFire: -Infinity, armedAt: -Infinity },
   };
 
   function detectStraight(h: HandState, ext: number, angle: number, t: number): Detected | null {
@@ -54,7 +54,7 @@ export function createPunchDetector(c: Calibration): PunchDetector {
     let bestDx = 0;
     let bestDy = 0;
     for (const s of h.history) {
-      if (s.t >= t || t - s.t > P.curveWindowMs) continue;
+      if (s.t >= t || s.t < h.armedAt || t - s.t > P.curveWindowMs) continue;
       const dx = (wrist.ix - s.x) / c.shoulderImg;
       const dy = -(wrist.iy - s.y) / c.shoulderImg;
       const d = Math.hypot(dx, dy);
@@ -64,6 +64,7 @@ export function createPunchDetector(c: Calibration): PunchDetector {
 
     const power = clampPower(bestD / ((t - best.t) / 1000) / P.curveRefSpeed);
     if (bestDy > Math.abs(bestDx)) return { kind: 'uppercut', power };
+    if (Math.abs(bestDx) < Math.abs(bestDy)) return null;
     const towardCenter = side === 'right' ? bestDx < 0 : bestDx > 0;
     return towardCenter ? { kind: 'hook', power } : null;
   }
@@ -78,7 +79,10 @@ export function createPunchDetector(c: Calibration): PunchDetector {
     h.history = h.history.filter((s) => f.t - s.t <= P.historyMs);
 
     if (!h.armed) {
-      if (f.t - h.lastFire >= P.rearmMs && ext <= P.rearmExt) h.armed = true;
+      if (f.t - h.lastFire >= P.rearmMs && ext <= P.rearmExt) {
+        h.armed = true;
+        h.armedAt = f.t;
+      }
       else return null;
     }
 
