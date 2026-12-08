@@ -210,15 +210,63 @@ Kalau ronde 3 selesai tanpa KO, pemenang adalah yang mengumpulkan total damage l
 ## 10. Kejujuran dan kualitas data
 
 Server membuang frame pose yang:
-- waktunya mundur dibanding frame sebelumnya dari pemain yang sama;
+- waktunya sama dengan atau mundur dibanding frame sebelumnya dari pemain yang sama;
 - punya panjang lengan atas atau bawah lebih dari 1,5 kali hasil kalibrasi (tanda deteksi pose kacau).
+
+Frame yang hidung atau salah satu bahunya punya `v` di bawah 0,5 dianggap tidak terlacak: tidak masuk detektor pukulan, dan posisi kepala pemain dianggap kosong (`null`). Browser memakai penyaring yang sama (`createPlayerFeed`) untuk latihan.
 
 Kalau sendi utama (hidung dan kedua bahu) tidak terbaca selama 5 detik berturut-turut, pertandingan dijeda untuk kedua pemain sampai 30 detik. Lewat dari itu, pemain yang hilang dinyatakan kalah.
 
 ## 11. Mode latihan
 
-- Sesi 60 detik.
-- Target muncul di salah satu dari 6 posisi (kepala kiri, kepala tengah, kepala kanan, badan kiri, badan tengah, badan kanan) dan meminta jenis pukulan tertentu (warna: lurus putih, hook kuning, uppercut biru).
-- Target hilang setelah 1,2 detik. Kena di posisi dan jenis yang benar: +10 poin, ditambah bonus kecepatan sampai +5.
-- Setiap 8 sampai 12 detik muncul tanda "Hindari!" dari kiri, kanan, atau atas. Pemain punya 0,6 detik untuk slip ke arah yang aman atau duck. Berhasil +15, gagal −10.
-- Posisi target memakai aturan bagian 5, dengan target diperlakukan sebagai kepala lawan yang diam.
+Sesi 60 detik, dimulai setelah kalibrasi dan hitung mundur 3 detik. Semua angka di bagian ini ada di `RULES.practice`.
+
+### Target
+
+Satu target tampil pada satu waktu, digambar di atas video sendiri seperti sarung pad pelatih. Posisinya memakai ruang badan penyerang, sama dengan `aimX` dan `aimY` di bagian 4:
+
+- lajur: kiri `x` = −0,6 S, tengah `x` = 0, kanan `x` = +0,6 S;
+- tinggi: kepala `y` = 0,3 S di atas garis bahu, badan `y` = −0,8 S.
+
+Kiri dan kanan adalah kiri dan kanan pemain sendiri. Video sendiri ditampilkan seperti cermin, jadi kiri pemain juga tampil di kiri layar.
+
+| Jenis | Warna | Posisi yang mungkin |
+| --- | --- | --- |
+| Lurus | putih | 6 posisi (kepala dan badan, tiga lajur) |
+| Hook | kuning | kepala tengah, badan tengah |
+| Uppercut | biru | kepala tengah |
+
+Jenis dipilih acak dengan peluang sama, lalu posisi dipilih acak dari kolom kanan.
+
+Target kena kalau ketiga syarat ini terpenuhi:
+1. jenis pukulan sama dengan jenis target;
+2. zona sama, dengan zona pukulan ditentukan seperti bagian 5 (`aimY` ≥ −0,3 berarti kepala);
+3. khusus pukulan lurus: |`aimX` − `x` target| ≤ 0,5 S.
+
+Hook dan uppercut cukup memenuhi syarat 1 dan 2, karena saat pukulan melengkung terdeteksi tangan sudah berpindah 1,2 S dan titik akhirnya tidak menggambarkan arah bidikan.
+
+Target hilang setelah 1,2 detik. Target berikutnya muncul 0,3 detik setelah target sebelumnya kena atau hilang.
+
+Poin target = 10 + bonus kecepatan, dengan bonus = round(5 × (1 − waktu reaksi / 1200 ms)), minimal 0.
+
+Contoh: target muncul di detik 0,3 dan kena di detik 0,6. Waktu reaksi 300 ms, bonus = round(5 × 0,75) = round(3,75) = 4, jadi poinnya 14.
+
+Pukulan yang tidak mengenai target tetap dihitung sebagai pukulan dilempar, untuk akurasi.
+
+### Hindari!
+
+Tanda pertama muncul 8 sampai 12 detik (acak) setelah sesi mulai. Tanda berikutnya muncul 8 sampai 12 detik setelah tanda sebelumnya. Arahnya acak: kiri, kanan, atau atas.
+
+Penilaian memakai frame pertama yang waktunya paling sedikit 0,6 detik setelah tanda muncul, dengan `headOffset` frame itu:
+
+| Pukulan datang dari | Berhasil kalau |
+| --- | --- |
+| kiri | `x` ≥ 0,6 (slip ke kanan) atau duck (`y` ≤ −0,6) |
+| kanan | `x` ≤ −0,6 (slip ke kiri) atau duck |
+| atas | \|`x`\| ≥ 0,6 (slip ke mana saja) atau duck |
+
+Kalau pemain tidak terlacak di frame itu, dianggap gagal. Berhasil +15, gagal −10. Tanda yang penilaiannya akan jatuh setelah sesi selesai tidak dimunculkan. Skor boleh negatif.
+
+### Hasil
+
+Layar hasil menampilkan skor, jumlah target muncul, target kena, pukulan dilempar, akurasi (target kena dibagi pukulan dilempar), rata-rata waktu reaksi, pukulan per menit, dan jumlah "Hindari!" berhasil dari total.
