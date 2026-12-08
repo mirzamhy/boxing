@@ -1,0 +1,48 @@
+import type { BodyView } from './body';
+import type { PunchEvent, PunchKind } from './punch';
+import { RULES } from './rules';
+
+export type Zone = 'head' | 'body';
+
+export interface Outcome {
+  result: 'hit' | 'blocked' | 'miss';
+  zone: Zone;
+}
+
+const CENTER: BodyView = { head: { x: 0, y: 0 }, guard: false };
+
+export function resolvePunch(
+  p: Pick<PunchEvent, 'aimX' | 'aimY'>,
+  def: BodyView | null,
+): Outcome {
+  const d = def ?? CENTER;
+  const H = RULES.hit;
+  const zone: Zone = p.aimY >= H.headZoneMinAimY ? 'head' : 'body';
+
+  if (zone === 'head') {
+    if (d.head.y <= RULES.defense.duckY) return { result: 'miss', zone };
+    // Berhadapan: sisi kanan penyerang = sisi kiri lawan, jadi tanda kepala lawan dibalik.
+    if (Math.abs(p.aimX + d.head.x) > H.headLane) return { result: 'miss', zone };
+  } else if (Math.abs(p.aimX) > H.bodyLane) {
+    return { result: 'miss', zone };
+  }
+  return { result: d.guard ? 'blocked' : 'hit', zone };
+}
+
+export interface DamageInput {
+  kind: PunchKind;
+  power: number;
+  zone: Zone;
+  blocked: boolean;
+  counter: boolean;
+  weak: boolean;
+}
+
+export function computeDamage(i: DamageInput): number {
+  const D = RULES.damage;
+  const zone = i.zone === 'body' ? D.body : 1;
+  const guard = i.blocked ? (i.zone === 'head' ? D.guardHead : D.guardBody) : 1;
+  const raw =
+    D.base[i.kind] * i.power * zone * guard * (i.counter ? D.counter : 1) * (i.weak ? D.weak : 1);
+  return Math.round(raw * 10) / 10;
+}
