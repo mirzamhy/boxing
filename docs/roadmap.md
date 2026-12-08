@@ -4,8 +4,8 @@ Setiap fase menghasilkan sesuatu yang bisa dicoba sendiri. Setiap fase di-commit
 
 | Fase | Nama | Hasil yang bisa dicoba | Rencana |
 | --- | --- | --- | --- |
-| F0 | Fondasi monorepo | `npm test` dan `npm run typecheck` jalan di root | [plans/2026-12-08-f0-f1-mesin-mekanik.md](plans/2026-12-08-f0-f1-mesin-mekanik.md) |
-| F1 | Mesin mekanik | Semua aturan di `docs/mekanik.md` teruji di `packages/shared` | [plans/2026-12-08-f0-f1-mesin-mekanik.md](plans/2026-12-08-f0-f1-mesin-mekanik.md) |
+| F0 ✅ | Fondasi monorepo | `npm test` dan `npm run typecheck` jalan di root | [plans/2026-12-08-f0-f1-mesin-mekanik.md](plans/2026-12-08-f0-f1-mesin-mekanik.md) |
+| F1 ✅ | Mesin mekanik | Semua aturan di `docs/mekanik.md` teruji di `packages/shared` | [plans/2026-12-08-f0-f1-mesin-mekanik.md](plans/2026-12-08-f0-f1-mesin-mekanik.md) |
 | F2 | Kamera, pose, latihan | Buka `/latihan`, kalibrasi, pukul target, panel debug | ditulis setelah F1 |
 | F3 | Room dan video | Dua browser masuk room lewat kode/link dan saling melihat video | ditulis setelah F2 |
 | F4 | Pertandingan online | Wasit server: HP, stamina, ronde, KO, HUD dan efek di kedua layar | ditulis setelah F3 |
@@ -25,6 +25,11 @@ Setiap fase menghasilkan sesuatu yang bisa dicoba sendiri. Setiap fase di-commit
 - Setiap contoh angka di `docs/mekanik.md` punya tes yang membuktikannya.
 
 ### F2 Kamera, pose, latihan
+Bekal dari review akhir F1 (dikerjakan di awal F2):
+- Tugas pertama: `createPlayerFeed(calib)` di `packages/shared` yang menyaring frame sebelum masuk detektor dan wasit (buang frame dengan waktu mundur atau tidak masuk akal, `null` kalau tidak terlacak, hitung lama tidak terlacak untuk jeda 5 detik), plus tes aliran frame → detektor → `Match`.
+- Tulis aturan posisi target badan kiri/tengah/kanan untuk latihan di `docs/mekanik.md` §11, lalu masukkan semua angka §11 ke `RULES`.
+- Lengkapi tes batas (0,6 / 1,2 / −0,3 / −0,6 / guard 0,9 / terlacak 0,5) dan perluas `typecheck` ke `apps/web`.
+
 - PoseLandmarker jalan minimal 24 fps di laptop pengembang.
 - Kalibrasi memakai panduan siluet dan menolak posisi yang tidak lengkap.
 - Panel `?debug=1` menampilkan `ext`, sudut siku, guard, headOffset secara langsung.
@@ -37,6 +42,8 @@ Setiap fase menghasilkan sesuatu yang bisa dicoba sendiri. Setiap fase di-commit
 - Dua tab di satu komputer dan dua perangkat di satu Wi-Fi saling melihat video.
 
 ### F4 Pertandingan online
+Catatan dari review F1: server menghitung kalibrasi sendiri dari frame selama 3 detik kalibrasi (nilai `calib` dari klien hanya dicek dengan `isValidCalibration`), tolak frame yang jam kliennya berjalan jauh lebih cepat dari waktu terima server, dan kirim `state` lewat snapshot eksplisit, bukan objek `players` mentah.
+
 - Server menjalankan detektor dan `Match` per room, mengirim `state` dan `events`.
 - HUD, efek kena/blok/meleset, knockdown dan bangun, layar KO.
 - Jeda karena keluar frame atau terputus bekerja.
