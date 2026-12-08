@@ -3,7 +3,7 @@ import { cameraErrorMessage } from '../camera/camera';
 import { createCameraSource } from '../camera/camera-source';
 import { createDemoSource } from '../camera/demo-source';
 import type { PoseSource } from '../camera/source';
-import { createCalibrationFlow } from '../game/calibration-flow';
+import { createCalibrationFlow, type CalibStatus } from '../game/calibration-flow';
 import { createDebugPanel } from '../game/debug-panel';
 import { KIND_LABEL, drawGuide, drawSkeleton, drawTarget, fitCanvas } from '../game/draw';
 import { Practice, type CueFrom, type PracticeEvent, type PracticeStats } from '../game/practice-engine';
@@ -68,6 +68,7 @@ export function mountPractice(root: HTMLElement): () => void {
   let countdownEnds = 0;
   let lastFrame: PoseFrame | null = null;
   let lastView: BodyView | null = null;
+  let lastCalib: CalibStatus | null = null;
 
   function say(text: string, cls = ''): void {
     const nextClass = `stage-msg ${cls}`.trim();
@@ -85,7 +86,10 @@ export function mountPractice(root: HTMLElement): () => void {
   }
 
   video.addEventListener('loadedmetadata', () => {
-    if (video.videoWidth > 0) stage.style.aspectRatio = `${video.videoWidth} / ${video.videoHeight}`;
+    if (video.videoWidth > 0) {
+      stage.style.aspectRatio = `${video.videoWidth} / ${video.videoHeight}`;
+      stage.style.setProperty('--stage-ar', String(video.videoWidth / video.videoHeight));
+    }
   });
 
   async function start(): Promise<void> {
@@ -108,29 +112,39 @@ export function mountPractice(root: HTMLElement): () => void {
 
   function loop(): void {
     raf = requestAnimationFrame(loop);
-    const t = performance.now();
-    const f = source!.next(t);
-    if (f) {
-      lastFrame = f;
-      panel?.frame(f, calib, t);
+    try {
+      const t = performance.now();
+      const f = source!.next(t);
+      if (f) {
+        lastFrame = f;
+        panel?.frame(f, calib, t);
+      }
+
+      fitCanvas(canvas, stage);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (lastFrame && (demo || debug)) drawSkeleton(ctx, lastFrame);
+
+      if (phase === 'calib') stepCalib(t, f);
+      else if (phase === 'countdown') stepCountdown(t, f);
+      else if (phase === 'session') stepSession(t, f);
+    } catch (e) {
+      console.error(e);
+      cancelAnimationFrame(raf);
+      phase = 'error';
+      calibBar.hidden = true;
+      source?.close();
+      say('Ada masalah dengan kamera. Muat ulang halaman lalu coba lagi.');
     }
-
-    fitCanvas(canvas, stage);
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    if (lastFrame && (demo || debug)) drawSkeleton(ctx, lastFrame);
-
-    if (phase === 'calib') stepCalib(t, f);
-    else if (phase === 'countdown') stepCountdown(t, f);
-    else if (phase === 'session') stepSession(t, f);
   }
 
   function stepCalib(t: number, f: PoseFrame | null): void {
-    if (!f) return;
-    const s = calibFlow.update(f);
+    if (f) lastCalib = calibFlow.update(f);
+    const s = lastCalib;
+    if (!s) return;
     say(s.message);
     calibFill.style.transform = `scaleX(${s.progress})`;
     drawGuide(ctx, s.step !== 'need-body' && s.step !== 'too-far');
-    if (s.step === 'done' && s.calib) {
+    if (f && s.step === 'done' && s.calib) {
       calib = s.calib;
       feed = createPlayerFeed(calib);
       beginCountdown(t);

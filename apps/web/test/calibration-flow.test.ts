@@ -13,7 +13,7 @@ function edit(f: PoseFrame, fn: (f: PoseFrame) => void): PoseFrame {
   return g;
 }
 
-const handsDown = (t: number) => edit(ready(t), (f) => { f.j.lWrist.iy = 0.6; f.j.rWrist.iy = 0.6; });
+const handsDown = (t: number) => edit(ready(t), (f) => { f.j.lWrist.iy = f.j.lShoulder.iy + 0.1; f.j.rWrist.iy = f.j.rShoulder.iy + 0.1; });
 const badArms = (t: number) => edit(ready(t), (f) => { f.j.lElbow.wy = -0.1; f.j.rElbow.wy = -0.1; });
 
 describe('guardPose', () => {
@@ -65,6 +65,13 @@ describe('createCalibrationFlow', () => {
     expect(flow.update(ready(1700))).toMatchObject({ step: 'holding', progress: 0 });
     expect(flow.update(ready(4600)).step).toBe('holding');
     expect(flow.update(ready(4700)).step).toBe('done');
+  });
+
+  it('demo bisa kalibrasi kapan saja, juga mulai dari detik 5 (saat ada slip)', () => {
+    const flow = createCalibrationFlow();
+    let last = flow.update(demoFrame(5000));
+    for (let t = 5000; t <= 9000 && last.step !== 'done'; t += 33) last = flow.update(demoFrame(t));
+    expect(last.step).toBe('done');
   });
 
   it('hasil kalibrasi tidak sah: ulang dan tampilkan pesan 2 detik', () => {

@@ -3,13 +3,20 @@ import { createPoseTracker, type PoseTracker } from './pose-tracker';
 import type { PoseSource } from './source';
 
 export async function createCameraSource(video: HTMLVideoElement): Promise<PoseSource> {
-  const stream = await openCamera(video);
+  // Pelacak dibuat dulu (tidak butuh video) supaya unduhan model yang macet
+  // tidak meninggalkan lampu kamera menyala.
   let tracker: PoseTracker;
   try {
     tracker = await createPoseTracker();
   } catch (e) {
-    stopCamera(stream);
     throw new Error('TRACKER_FAILED', { cause: e });
+  }
+  let stream: MediaStream;
+  try {
+    stream = await openCamera(video);
+  } catch (e) {
+    tracker.close();
+    throw e;
   }
 
   let lastVideoTime = -1;

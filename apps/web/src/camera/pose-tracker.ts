@@ -7,21 +7,30 @@ const MODEL_URL =
   'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
 
 export interface PoseTracker {
+  // null hanya kalau video belum punya ukuran; "tidak ada orang" jadi frame kosong.
   detect(video: HTMLVideoElement, t: number): PoseFrame | null;
   close(): void;
 }
 
 export async function createPoseTracker(): Promise<PoseTracker> {
   const fileset = await FilesetResolver.forVisionTasks(WASM_DIR);
-  const landmarker = await PoseLandmarker.createFromOptions(fileset, {
-    baseOptions: { modelAssetPath: MODEL_URL, delegate: 'GPU' },
-    runningMode: 'VIDEO',
-    numPoses: 1,
-  });
+  const make = (delegate: 'GPU' | 'CPU') =>
+    PoseLandmarker.createFromOptions(fileset, {
+      baseOptions: { modelAssetPath: MODEL_URL, delegate },
+      runningMode: 'VIDEO',
+      numPoses: 1,
+    });
+  let landmarker: PoseLandmarker;
+  try {
+    landmarker = await make('GPU');
+  } catch {
+    landmarker = await make('CPU');
+  }
   return {
     detect(video, t) {
+      if (video.videoWidth === 0) return null;
       const r = landmarker.detectForVideo(video, t);
-      return toPoseFrame(t, r.landmarks[0], r.worldLandmarks[0]);
+      return toPoseFrame(t, r.landmarks[0], r.worldLandmarks[0], video.videoHeight / video.videoWidth);
     },
     close() {
       landmarker.close();

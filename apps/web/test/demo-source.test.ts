@@ -1,6 +1,7 @@
 import { calibrate, createPlayerFeed, isValidCalibration, type PunchEvent } from '@jotos/shared';
 import { describe, expect, it } from 'vitest';
 import { createDemoSource, demoFrame } from '../src/camera/demo-source';
+import { guardPose } from '../src/game/calibration-flow';
 
 describe('sumber demo', () => {
   const c = calibrate([demoFrame(0)]);
@@ -32,6 +33,10 @@ describe('sumber demo', () => {
     const feed = createPlayerFeed(c);
     const view = feed.accept(demoFrame(5500)).view!;
     expect(view.head.x).toBeCloseTo(0.7, 6);
+  });
+
+  it('guard terjaga di setiap saat, termasuk saat slip dan jab', () => {
+    for (let t = 0; t <= 10_000; t += 10) expect(guardPose(demoFrame(t)), `t=${t}`).toBe(true);
   });
 
   it('createDemoSource memakai waktu panggilan pertama sebagai nol', () => {

@@ -162,3 +162,19 @@ describe('Practice: akhir sesi', () => {
     });
   });
 });
+
+describe('Practice: tanda menghindar di akhir sesi', () => {
+  it('tanda yang jatuh tempo 59.500 tidak dikeluarkan karena penilaiannya lewat akhir sesi', () => {
+    // rng tetap 0,5 → jeda tanda = 8000 + 0,5 x 4000 = 10.000 ms.
+    // Update sengaja dipanggil terlambat (19.500, lalu tiap +10.000) supaya tanda ke-5
+    // jatuh tempo tepat di 59.500; 59.500 + 600 > 60.000.
+    const p = new Practice(0, () => 0.5);
+    const cues: number[] = [];
+    const run = (t: number) => { for (const e of only(p.update(t, [], null), 'cue')) cues.push(e.cue.at); };
+    for (const t of [0, 19_500, 20_100, 29_500, 30_100, 39_500, 40_100, 49_500, 50_100]) run(t);
+    expect(cues).toEqual([19_500, 29_500, 39_500, 49_500]);
+    for (let t = 59_500; t <= 60_000; t += 100) run(t);
+    expect(cues).toEqual([19_500, 29_500, 39_500, 49_500]);
+    expect(p.phase).toBe('done');
+  });
+});

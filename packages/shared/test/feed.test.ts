@@ -3,6 +3,7 @@ import { calibrate } from '../src/calibration';
 import { createPlayerFeed } from '../src/feed';
 import type { PoseFrame } from '../src/pose';
 import { RULES } from '../src/rules';
+import { JOINTS } from '../src/pose';
 import { jab, neutral, setJ } from './helpers';
 
 const c = calibrate([neutral()]);
@@ -13,7 +14,28 @@ function untracked(t: number): PoseFrame {
   return f;
 }
 
+function empty(t: number): PoseFrame {
+  const f = neutral(t);
+  for (const k of JOINTS) setJ(f, k, { v: 0 });
+  return f;
+}
+
 describe('createPlayerFeed', () => {
+  it('frame kosong (tidak ada orang) terus-menerus: berhenti di batas jeda dan view null', () => {
+    const feed = createPlayerFeed(c);
+    feed.accept(neutral(0));
+    let r = feed.accept(empty(100));
+    for (let t = 200; t <= 5000; t += 100) r = feed.accept(empty(t));
+    expect(r.untrackedMs).toBe(RULES.tracking.pauseAfterMs);
+    expect(r.view).toBeNull();
+  });
+
+  it('frame dengan waktu NaN dibuang sebagai time', () => {
+    const feed = createPlayerFeed(c);
+    feed.accept(neutral(0));
+    expect(feed.accept(neutral(Number.NaN)).dropped).toBe('time');
+  });
+
   it('frame normal memberi view dan tidak dibuang', () => {
     const r = createPlayerFeed(c).accept(neutral(0));
     expect(r.dropped).toBeNull();

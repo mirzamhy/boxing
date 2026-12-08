@@ -12,8 +12,10 @@ Setiap sendi punya dua jenis koordinat:
 
 | Jenis | Satuan | Arah | Dipakai untuk |
 | --- | --- | --- | --- |
-| Gambar (`ix`, `iy`) | 0 sampai 1 dari lebar/tinggi gambar | `ix` naik ke arah **kanan pemain sendiri**, `iy` naik ke **bawah** | Posisi kepala, guard, arah pukulan, hook, uppercut |
+| Gambar (`ix`, `iy`) | `ix` 0 sampai 1 (lebar gambar), `iy` 0 sampai tinggi/lebar gambar; keduanya dalam satuan lebar gambar | `ix` naik ke arah **kanan pemain sendiri**, `iy` naik ke **bawah** | Posisi kepala, guard, arah pukulan, hook, uppercut |
 | Dunia (`wx`, `wy`, `wz`) | meter, titik nol di tengah pinggul | `wx` ke kanan pemain, `wy` ke atas, `wz` ke depan (ke arah kamera) | Panjang lengan, pukulan lurus ke kamera |
+
+Satu satuan gambar sama panjangnya di sumbu mendatar dan menurun, jadi `iy` tidak diukur dari tinggi gambar. Kalau tidak, jarak vertikal yang sama berubah-ubah tergantung rasio kamera (misalnya 16:9 vs 4:3), dan semua ambang dalam S ikut bergeser.
 
 Ditambah `v`: tingkat keyakinan bahwa sendi itu terlihat (0 sampai 1).
 

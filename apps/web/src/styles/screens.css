@@ -56,7 +56,9 @@
 
 .stage {
   position: relative;
-  width: min(100%, calc((100vh - 120px) * 16 / 9));
+  width: 100%;
+  max-width: calc((100vh - 120px) * var(--stage-ar, 1.7778));
+  max-height: calc(100vh - 120px);
   aspect-ratio: 16 / 9;
   margin: 0 auto;
   background: #000;

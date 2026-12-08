@@ -14,8 +14,12 @@ const BASE: Record<Joint, JointSample> = {
   rHip:      { ix: 0.57, iy: 0.75, wx:  0.1, wy: 0.00, wz: 0.00, v: 1 },
 };
 
+// Demo = gambar 16:9, jadi tinggi = 9/16 lebar. BASE ditulis sebagai pecahan tinggi,
+// lalu iy dikali DEMO_ASPECT supaya satuannya sama dengan ix (lebar gambar).
+export const DEMO_ASPECT = 9 / 16;
 export const DEMO_WARMUP_MS = 4000;
 const CYCLE_MS = 2000;
+const SLIP_JOINTS: readonly Joint[] = ['nose', 'lShoulder', 'rShoulder', 'lElbow', 'rElbow', 'lWrist', 'rWrist'];
 
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 
@@ -44,8 +48,12 @@ export function demoFrame(ms: number): PoseFrame {
         wz: lerp(0.18, 0.6, k),
       };
     }
-    if (c >= 1200 && c < 1800) j.nose = { ...j.nose, ix: j.nose.ix + 0.14 };
+    // Slip: kepala dan seluruh badan atas bergeser ke kanan bersama, pinggul tetap.
+    if (c >= 1200 && c < 1800) {
+      for (const n of SLIP_JOINTS) j[n] = { ...j[n], ix: j[n].ix + 0.14 };
+    }
   }
+  for (const k of JOINTS) j[k] = { ...j[k], iy: j[k].iy * DEMO_ASPECT };
   return { t: ms, j };
 }
 
