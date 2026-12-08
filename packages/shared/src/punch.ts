@@ -46,9 +46,26 @@ export function createPunchDetector(c: Calibration): PunchDetector {
   }
 
   function detectCurve(
-    _side: Side, _h: HandState, _wrist: JointSample, _angle: number, _t: number,
+    side: Side, h: HandState, wrist: JointSample, angle: number, t: number,
   ): Detected | null {
-    return null;
+    if (angle < P.curveMinAngle || angle > P.curveMaxAngle) return null;
+    let best: Sample | null = null;
+    let bestD = 0;
+    let bestDx = 0;
+    let bestDy = 0;
+    for (const s of h.history) {
+      if (s.t >= t || t - s.t > P.curveWindowMs) continue;
+      const dx = (wrist.ix - s.x) / c.shoulderImg;
+      const dy = -(wrist.iy - s.y) / c.shoulderImg;
+      const d = Math.hypot(dx, dy);
+      if (d > bestD) { best = s; bestD = d; bestDx = dx; bestDy = dy; }
+    }
+    if (!best || bestD < P.curveMinTravel) return null;
+
+    const power = clampPower(bestD / ((t - best.t) / 1000) / P.curveRefSpeed);
+    if (bestDy > Math.abs(bestDx)) return { kind: 'uppercut', power };
+    const towardCenter = side === 'right' ? bestDx < 0 : bestDx > 0;
+    return towardCenter ? { kind: 'hook', power } : null;
   }
 
   function step(side: Side, f: PoseFrame): PunchEvent | null {
