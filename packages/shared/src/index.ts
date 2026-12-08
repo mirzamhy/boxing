@@ -6,3 +6,4 @@ export * from './punch';
 export * from './resolve';
 export * from './match';
 export * from './wire';
+export * from './feed';

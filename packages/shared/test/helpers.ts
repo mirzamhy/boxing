@@ -24,3 +24,12 @@ export function setJ(f: PoseFrame, joint: Joint, patch: Partial<JointSample>): P
   f.j[joint] = { ...f.j[joint], ...patch };
   return f;
 }
+
+// Jab kanan ke kamera. Siku ikut maju separuh jarak supaya panjang lengan tetap wajar.
+export function jab(t: number, wz: number): PoseFrame {
+  const f = neutral(t);
+  const k = (wz - 0.18) / 0.42;
+  setJ(f, 'rElbow', { wy: 0.2 + 0.3 * k, wz: 0.3 * k });
+  setJ(f, 'rWrist', { wx: 0.2, wy: 0.44 + 0.06 * k, wz, ix: 0.55 + 0.05 * k, iy: 0.32 + 0.06 * k });
+  return f;
+}
