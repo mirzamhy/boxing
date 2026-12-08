@@ -21,8 +21,12 @@ export async function createCameraSource(video: HTMLVideoElement): Promise<PoseS
       return tracker.detect(video, t);
     },
     close() {
-      tracker.close();
-      stopCamera(stream);
+      try {
+        tracker.close();
+      } finally {
+        stopCamera(stream);
+        video.srcObject = null;
+      }
     },
   };
 }

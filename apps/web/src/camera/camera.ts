@@ -3,10 +3,16 @@ export async function openCamera(video: HTMLVideoElement): Promise<MediaStream> 
     video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
     audio: false,
   });
-  video.srcObject = stream;
-  video.muted = true;
-  video.playsInline = true;
-  await video.play();
+  try {
+    video.srcObject = stream;
+    video.muted = true;
+    video.playsInline = true;
+    await video.play();
+  } catch (e) {
+    stopCamera(stream);
+    video.srcObject = null;
+    throw e;
+  }
   return stream;
 }
 
