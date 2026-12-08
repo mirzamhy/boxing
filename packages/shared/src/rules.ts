@@ -1,6 +1,6 @@
 // Padanan angka di docs/mekanik.md. Ubah keduanya bersamaan.
 export const RULES = {
-  calib: { minVisibility: 0.5 },
+  calib: { minVisibility: 0.5, minShoulderImg: 0.05, minSegment: 0.15, maxSegment: 0.5 },
   defense: { duckY: -0.6, guardMaxNoseDist: 0.9, plausibleFactor: 1.5 },
   punch: {
     historyMs: 300,

@@ -34,6 +34,8 @@ Dari frame-frame itu dihitung rata-rata:
 | `upperArm`, `foreArm` | panjang lengan atas dan lengan bawah (dunia), rata-rata kiri dan kanan | 0,30 m dan 0,30 m |
 | `armLength` | `upperArm` + `foreArm` | 0,60 m |
 
+Kalibrasi ditolak kalau lebar bahu di gambar kurang dari 0,05 lebar gambar, atau salah satu segmen lengan di luar 0,15–0,5 m.
+
 Mulai sini, satuan jarak di gambar adalah **S** = satu lebar bahu pemain itu sendiri. Pemain yang berdiri jauh dari kamera (badan kecil di gambar) dan yang dekat (badan besar) dinilai dengan ukuran yang sama.
 
 Contoh: hidung bergeser 0,12 ke kanan di gambar, `shoulderImg` = 0,20. Pergeseran itu = 0,12 / 0,20 = **0,6 S**.

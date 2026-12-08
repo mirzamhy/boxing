@@ -10,6 +10,13 @@ export interface Calibration {
   armLength: number; // upperArm + foreArm
 }
 
+export function isValidCalibration(c: Calibration): boolean {
+  const C = RULES.calib;
+  const finite = [c.shoulderImg, c.noseX, c.noseY, c.upperArm, c.foreArm, c.armLength].every(Number.isFinite);
+  const seg = (x: number) => x >= C.minSegment && x <= C.maxSegment;
+  return finite && c.shoulderImg >= C.minShoulderImg && seg(c.upperArm) && seg(c.foreArm);
+}
+
 export function calibrate(frames: PoseFrame[]): Calibration {
   const good = frames.filter((f) => JOINTS.every((k) => f.j[k].v >= RULES.calib.minVisibility));
   if (good.length === 0) throw new Error('NO_VALID_FRAMES');
@@ -26,7 +33,7 @@ export function calibrate(frames: PoseFrame[]): Calibration {
   const upperArm = avg((f) => (seg(f, 'left', 'upper') + seg(f, 'right', 'upper')) / 2);
   const foreArm = avg((f) => (seg(f, 'left', 'fore') + seg(f, 'right', 'fore')) / 2);
 
-  return {
+  const result: Calibration = {
     shoulderImg: avg((f) => dist2(f.j.lShoulder, f.j.rShoulder)),
     noseX: avg((f) => f.j.nose.ix),
     noseY: avg((f) => f.j.nose.iy),
@@ -34,4 +41,6 @@ export function calibrate(frames: PoseFrame[]): Calibration {
     foreArm,
     armLength: upperArm + foreArm,
   };
+  if (!isValidCalibration(result)) throw new Error('BAD_CALIBRATION');
+  return result;
 }
