@@ -91,6 +91,10 @@ export class Match {
     const dt = now - this.lastTick;
     this.lastTick = now;
 
+    if (this.phase === 'round' && (this.players.a.down || this.players.b.down)) {
+      this.phaseEndsAt += dt;
+    }
+
     this.regen(now, dt);
 
     if (this.phase === 'round') {
@@ -100,8 +104,11 @@ export class Match {
         this.resolve(d, views, events);
         if (this.winner) return events;
       }
+      this.updateDowns(now, views, events);
+      if (this.winner) return events;
     }
 
+    this.updatePhase(now, events);
     return events;
   }
 
@@ -142,5 +149,62 @@ export class Match {
       A.stats.landed++;
       events.push({ type: 'hit', attacker: d.attacker, zone: out.zone, kind: d.punch.kind, damage, counter, weak: d.weak, t });
     }
+
+    if (D.hp <= 0) {
+      D.knockdowns++;
+      events.push({ type: 'knockdown', player: defId, count: D.knockdowns, t });
+      if (D.knockdowns >= M.maxKnockdowns) {
+        this.end(d.attacker, 'tko', t, events);
+        return;
+      }
+      D.down = { since: t, guardSince: null };
+      this.pending = [];
+    }
+  }
+
+  private updateDowns(now: number, views: Views, events: MatchEvent[]): void {
+    for (const id of ['a', 'b'] as const) {
+      const p = this.players[id];
+      if (!p.down) continue;
+      if (views[id]?.guard) p.down.guardSince ??= now;
+      else p.down.guardSince = null;
+
+      if (p.down.guardSince !== null && now - p.down.guardSince >= M.getUpGuardMs) {
+        p.hp = M.getUpHp;
+        p.down = null;
+        events.push({ type: 'getup', player: id, t: now });
+      } else if (now - p.down.since >= M.countMs) {
+        this.end(other(id), 'ko', now, events);
+        return;
+      }
+    }
+  }
+
+  private updatePhase(now: number, events: MatchEvent[]): void {
+    if (this.phase === 'round' && now >= this.phaseEndsAt) {
+      events.push({ type: 'roundEnd', round: this.round, t: now });
+      this.pending = [];
+      if (this.round >= M.rounds) {
+        const a = Math.round(this.players.a.score * 10);
+        const b = Math.round(this.players.b.score * 10);
+        this.end(a === b ? 'draw' : a > b ? 'a' : 'b', 'points', now, events);
+      } else {
+        this.phase = 'rest';
+        this.phaseEndsAt = now + M.restMs;
+      }
+    } else if (this.phase === 'rest' && now >= this.phaseEndsAt) {
+      this.round++;
+      this.phase = 'round';
+      this.phaseEndsAt = now + M.roundMs;
+      for (const p of Object.values(this.players)) p.stamina = S.max;
+      events.push({ type: 'roundStart', round: this.round, t: now });
+    }
+  }
+
+  private end(winner: Winner, method: 'ko' | 'tko' | 'points', t: number, events: MatchEvent[]): void {
+    this.winner = winner;
+    this.phase = 'over';
+    this.pending = [];
+    events.push({ type: 'matchEnd', winner, method, t });
   }
 }
