@@ -57,13 +57,13 @@ export function createPunchDetector(c: Calibration): PunchDetector {
     const wrist = f.j[a.wrist];
     const ext = dist3(wrist, f.j[a.shoulder]) / c.armLength;
 
+    h.history.push({ t: f.t, ext, x: wrist.ix, y: wrist.iy });
+    h.history = h.history.filter((s) => f.t - s.t <= P.historyMs);
+
     if (!h.armed) {
       if (f.t - h.lastFire >= P.rearmMs && ext <= P.rearmExt) h.armed = true;
       else return null;
     }
-
-    h.history.push({ t: f.t, ext, x: wrist.ix, y: wrist.iy });
-    h.history = h.history.filter((s) => f.t - s.t <= P.historyMs);
 
     const angle = elbowAngle(f, side);
     const hit = detectStraight(h, ext, angle, f.t) ?? detectCurve(side, h, wrist, angle, f.t);

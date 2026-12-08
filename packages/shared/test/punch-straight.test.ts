@@ -68,4 +68,27 @@ describe('pukulan lurus', () => {
     ]);
     expect(out.map((o) => o.length)).toEqual([0, 1, 0, 0, 0, 0, 1]);
   });
+
+  it('pukulan cepat kedua tetap tercatat: awal tarikan saat jeda ikut riwayat', () => {
+    const out = run([
+      neutral(0),
+      rightAt(100, 0.6, true), // pukulan 1
+      neutral(200),            // ditarik saat jeda, ext 0,316
+      rightAt(300, 0.3),       // ext 0,5
+      rightAt(350, 0.42),      // ext 0,7: siap lagi (250 ms, <= 0,75)
+      rightAt(400, 0.6, true), // pukulan 2, awal rendah di t=200 masih dalam 300 ms
+    ]);
+    expect(out.map((o) => o.length)).toEqual([0, 1, 0, 0, 0, 1]);
+  });
+
+  it('tangan kiri: aimX negatif di depan bahu kiri', () => {
+    const f = neutral(100);
+    setJ(f, 'lWrist', { wx: -0.2, wy: 0.5, wz: 0.6, ix: 0.4, iy: 0.38 });
+    setJ(f, 'lElbow', { wx: -0.2, wy: 0.5, wz: 0.3 });
+    const out = run([neutral(0), f]);
+    expect(out[1]).toHaveLength(1);
+    expect(out[1]![0]!.hand).toBe('left');
+    expect(out[1]![0]!.kind).toBe('straight');
+    expect(out[1]![0]!.aimX).toBeCloseTo(-0.5, 6);
+  });
 });
