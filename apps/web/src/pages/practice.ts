@@ -70,8 +70,10 @@ export function mountPractice(root: HTMLElement): () => void {
   let lastView: BodyView | null = null;
 
   function say(text: string, cls = ''): void {
+    const nextClass = `stage-msg ${cls}`.trim();
+    if (msg.textContent === text && msg.className === nextClass) return;
     msg.textContent = text;
-    msg.className = `stage-msg ${cls}`.trim();
+    msg.className = nextClass;
     msg.hidden = text === '';
   }
 
