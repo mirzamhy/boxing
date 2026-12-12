@@ -44,6 +44,16 @@ Mulai sini, satuan jarak di gambar adalah **S** = satu lebar bahu pemain itu sen
 
 Contoh: hidung bergeser 0,12 ke kanan di gambar, `shoulderImg` = 0,20. Pergeseran itu = 0,12 / 0,20 = **0,6 S**.
 
+### 2.1 Posisi netral mengikuti pemain
+
+Pemain selalu maju, mundur, dan bergeser selama main, jadi `noseX`, `noseY`, dan `shoulderImg` pelan-pelan mengikuti posisinya (`RULES.neutral`, dijalankan `createPlayerFeed`):
+
+- kepala dalam jarak 0,3 S dari netral: titik netral mengejar dengan konstanta waktu 2 detik;
+- lebih jauh dari itu: 8 detik, supaya slip atau duck sebentar tetap terbaca;
+- `shoulderImg` selalu 8 detik.
+
+Contoh: slip 0,8 S yang ditahan 1 detik masih terbaca di atas 0,6 S. Pindah berdiri 1 S ke samping dianggap slip dulu, lalu jadi netral baru dalam waktu kurang dari 15 detik. Panjang lengan tidak ikut berubah.
+
 ## 3. Bertahan
 
 ### 3.1 Posisi kepala
@@ -92,14 +102,17 @@ Ekstensi lengan `ext` = jarak pergelangan ke bahu (koordinat dunia) ÷ `armLengt
 
 Pukulan lurus terhitung kalau:
 1. `ext` sekarang ≥ 0,90, dan
-2. dalam 300 ms terakhir pernah ada frame dengan `ext` ≤ 0,65, dan
-3. sudut siku sekarang ≥ 140° (lengan hampir lurus).
+2. dalam 300 ms terakhir pernah ada frame dengan `ext` ≤ 0,75 dan paling sedikit 0,20 di bawah `ext` sekarang, dan
+3. sudut siku sekarang ≥ 140° (lengan hampir lurus), dan
+4. lengan tidak menggantung: selisih turun bahu ke pergelangan paling banyak 0,7 kali jarak keduanya.
 
-Contoh: frame t=0 ms `ext` 0,33 (guard), t=50 `ext` 0,62, t=100 `ext` 0,94 dengan siku 172°. Syarat 1 sampai 3 terpenuhi di t=100, jadi pukulan lurus tercatat di t=100.
+Pada kamera asli `ext` saat guard sering terbaca 0,55 sampai 0,75, bukan 0,3, karena lengan yang menekuk ke arah kamera terukur lebih pendek.
+
+Contoh: frame t=0 ms `ext` 0,33 (guard), t=50 `ext` 0,62, t=100 `ext` 0,94 dengan siku 172°. Semua syarat terpenuhi di t=100, jadi pukulan lurus tercatat di t=100.
 
 ### 4.2 Hook dan uppercut
 
-Hook dan uppercut dilempar dengan siku menekuk, jadi `ext` tidak pernah sampai 0,9. Keduanya dideteksi dari gerakan pergelangan di gambar:
+Hook dan uppercut dilempar dengan siku menekuk, jadi `ext` tidak pernah sampai 0,9. Keduanya dideteksi dari gerakan pergelangan **terhadap titik tengah bahu** di gambar, supaya maju, merunduk, atau bergeser tidak terbaca sebagai pukulan. Kalau bahu sedang terlihat lebih lebar dari S (pemain mendekat), lebar yang sekarang yang dipakai:
 
 1. pergelangan berpindah minimal 1,2 S dalam 250 ms terakhir, dan
 2. sudut siku sekarang antara 60° dan 140°.
@@ -108,8 +121,12 @@ Jenisnya ditentukan dari arah perpindahan `dx`, `dy` (dalam S, `dy` positif = na
 
 | Jenis | Syarat arah |
 | --- | --- |
-| Uppercut | `dy` > `|dx|` (lebih banyak naik daripada ke samping) |
-| Hook | `|dx|` ≥ `|dy|` (lebih banyak ke samping daripada naik atau turun), dan arah `dx` menuju tengah badan: tangan kanan bergerak ke kiri pemain (`dx` < 0), tangan kiri ke kanan (`dx` > 0) |
+| Uppercut | `dy` > 1,3 × `|dx|` (jelas lebih banyak naik), dan tangan berada di dekat dagu dalam 900 ms terakhir |
+| Hook | bukan arah uppercut, tidak lebih banyak turun daripada ke samping, dan arah `dx` menuju tengah badan: tangan kanan bergerak ke kiri pemain (`dx` < 0), tangan kiri ke kanan (`dx` > 0) |
+
+"Dekat dagu" berarti pergelangan paling rendah 0,3 S di bawah garis bahu dan paling jauh 1,3 S dari hidung. Uppercut harus dimulai dari guard, jadi tangan yang menggantung lalu diangkat ke guard tidak terhitung, dan gerakan naik yang membawa tangan kembali ke dagu juga tidak.
+
+Tangan yang pergelangan atau sikunya punya `v` di bawah 0,3 (kabur atau tertutup) dilewati di frame itu.
 
 Gerakan yang tidak cocok dengan salah satunya diabaikan (misalnya menarik tangan ke luar, atau menurunkan tangan dari guard).
 
@@ -119,7 +136,7 @@ Hook dan uppercut hanya membaca frame sejak tangan siap lagi (bagian 4.3). Gerak
 
 Setelah satu pukulan tercatat, tangan yang sama baru bisa mencatat pukulan berikutnya kalau:
 - sudah lewat 250 ms, **dan**
-- `ext` sudah turun lagi ke ≤ 0,75 (tangan ditarik kembali).
+- `ext` sudah turun lagi ke ≤ 0,80 (tangan ditarik kembali).
 
 Riwayat tangan itu dikosongkan setelah pukulan tercatat, supaya satu gerakan tidak terhitung dua kali. Selama jeda, frame tetap dicatat ke riwayat, sehingga awal tarikan tangan bisa menjadi titik awal pukulan lurus berikutnya (jab beruntun yang cepat tetap terhitung).
 
@@ -233,7 +250,7 @@ Kalau ronde 3 selesai tanpa KO, pemenang adalah yang mengumpulkan total damage l
 
 Server membuang frame pose yang:
 - waktunya sama dengan atau mundur dibanding frame sebelumnya dari pemain yang sama;
-- punya panjang lengan atas atau bawah lebih dari 1,5 kali hasil kalibrasi (tanda deteksi pose kacau).
+- punya panjang lengan atas atau bawah lebih dari 1,5 kali hasil kalibrasi dan lebih dari 0,4 m (tanda deteksi pose kacau).
 
 Frame yang hidung atau salah satu bahunya punya `v` di bawah 0,5 dianggap tidak terlacak: tidak masuk detektor pukulan, dan posisi kepala pemain dianggap kosong (`null`). Browser memakai penyaring yang sama (`createPlayerFeed`) untuk latihan.
 
@@ -279,7 +296,7 @@ Pukulan yang tidak mengenai target tetap dihitung sebagai pukulan dilempar, untu
 
 Tanda pertama muncul 8 sampai 12 detik (acak) setelah sesi mulai. Tanda berikutnya muncul 8 sampai 12 detik setelah tanda sebelumnya. Arahnya acak: kiri, kanan, atau atas.
 
-Penilaian memakai frame pertama yang waktunya paling sedikit 0,6 detik setelah tanda muncul, dengan `headOffset` frame itu:
+Pemain punya waktu 1 detik. Begitu satu frame memenuhi syarat di bawah, tanda langsung dinilai berhasil; kepala boleh langsung kembali ke tengah:
 
 | Pukulan datang dari | Berhasil kalau |
 | --- | --- |
@@ -287,7 +304,7 @@ Penilaian memakai frame pertama yang waktunya paling sedikit 0,6 detik setelah t
 | kanan | `x` ≤ −0,6 (slip ke kiri) atau duck |
 | atas | \|`x`\| ≥ 0,6 (slip ke mana saja) atau duck |
 
-Kalau pemain tidak terlacak di frame itu, dianggap gagal. Berhasil +15, gagal −10. Tanda yang penilaiannya akan jatuh setelah sesi selesai tidak dimunculkan. Skor boleh negatif.
+Kalau sampai 1 detik tidak ada frame yang memenuhi syarat, dianggap gagal. Berhasil +15, gagal −10. Tanda yang penilaiannya akan jatuh setelah sesi selesai tidak dimunculkan. Skor boleh negatif.
 
 ### Tahan!
 
