@@ -32,6 +32,8 @@ Hasil F2:
 - Perlu diuji pengguna dengan kamera asli (mode demo tidak bisa membuktikannya): PoseLandmarker minimal 24 fps (lihat `fps` di panel debug), kalibrasi menolak posisi tidak lengkap, pukulan asli terdeteksi. Di bawah sekitar 24 fps pukulan cepat bisa terlewat.
 - Simpan 2–3 rekaman dari panel debug sebagai fixture tes di F3/F4, lalu cek ulang ambang bagian 3, 5, dan 11 dengan data asli.
 
+Tambahan setelah F2 (12 Desember 2026): kerangka berwarna bernomor, panel "Terdeteksi", panduan "Gerakan", bar guard dengan guard pecah (mekanik 3.3, juga berlaku di `Match`), dan serangan "Tahan!" di latihan. Angka guard perlu dicoba dengan kamera asli.
+
 Ditunda dari review F2:
 - F3: nama panggilan juga disimpan saat mengetik; jumlah frame minimal untuk kalibrasi; logika loop halaman dipindah ke pengendali murni yang bisa dites.
 - F4: server memvalidasi nilai sendi dan membatasi `t` terhadap waktu terima; batas laju frame per pemain; penilaian "Hindari!" memakai waktu frame, bukan view terakhir.

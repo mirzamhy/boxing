@@ -93,6 +93,14 @@ Mode lanskap wajib. Kalau HP dipegang tegak, tampil pesan "Putar HP ke posisi me
 
 Semua animasi memakai `transform` dan `opacity` saja. Kalau `prefers-reduced-motion` aktif, getaran layar dimatikan dan kilatan diganti garis tepi tipis.
 
+### Tampilan deteksi (latihan)
+
+- **Kerangka** di atas video: lengan biru muda, leher merah, sisi kanan oranye, sisi kiri kuning, dan 18 sendi bernomor. Titik pergelangan jadi hijau dan membesar kalau tangan itu di posisi guard. Lengan yang baru memukul menebal 350 ms dengan warna jenis pukulannya. Tombol tampilan berganti antara "Kamera + rangka", "Rangka saja", dan "Kamera saja".
+- **Bar guard** di kiri atas: angka, bar, dan berapa pukulan lagi sampai pecah. Oranye di bawah atau sama dengan 30, "PECAH" dengan hitungan pulih saat guard pecah.
+- **Sikap** di kanan atas: GUARD, SLIP KIRI/KANAN, DUCK, TANGAN KIRI/KANAN TURUN, TERBUKA, GUARD PECAH.
+- **Panel "Terdeteksi"**: tiga pukulan terakhir dengan alasannya, lalu ukuran kedua lengan.
+- **Panduan "Gerakan"**: terbuka otomatis saat pertama kali. Angkanya diambil dari `RULES`.
+
 ## 7. Suara
 
 Dibuat dengan Web Audio dari file pendek (format `.ogg`, total di bawah 300 KB):

@@ -66,7 +66,8 @@ apps/web/src/
   camera/          landmarks.ts (MediaPipe -> PoseFrame, murni), camera.ts (getUserMedia),
                    pose-tracker.ts (PoseLandmarker, GPU lalu CPU), camera-source.ts,
                    demo-source.ts (gerakan buatan ?demo=1), source.ts (tipe PoseSource)
-  game/            calibration-flow.ts, practice-engine.ts, draw.ts, debug-metrics.ts,
+  game/            calibration-flow.ts, practice-engine.ts, draw.ts, skeleton.ts
+                   (kerangka 18 titik), readout.ts (nama sikap dan alasan pukulan), guide.ts, debug-metrics.ts,
                    recorder.ts, debug-panel.ts; hud.ts, effects.ts, sound.ts di F4/F6
   net/             socket.ts, rtc.ts (WebRTC), clock-sync.ts (F3)
   styles/          tokens.css, base.css, screens.css
@@ -130,8 +131,8 @@ Semua pesan JSON lewat satu WebSocket di `/ws`. Setiap pesan punya field `type`.
 | `matched` | `code` | Antrean acak berhasil, lanjut seperti room biasa |
 | `signal` | `data` | Dari lawan |
 | `start` | `startsAt` | Pertandingan mulai pada waktu server ini (hitung mundur 3 detik) |
-| `state` | `phase`, `round`, `phaseEndsAt`, `players` (`hp`, `stamina`, `down`, `knockdowns`) | 10 kali per detik |
-| `events` | `events[]` | Hasil `Match`: hit, blocked, miss, knockdown, getup, roundEnd, roundStart, matchEnd |
+| `state` | `phase`, `round`, `phaseEndsAt`, `players` (`hp`, `stamina`, `guard`, `down`, `knockdowns`) | 10 kali per detik |
+| `events` | `events[]` | Hasil `Match`: hit, blocked, guardBreak, miss, knockdown, getup, roundEnd, roundStart, matchEnd |
 | `opponentPose` | `t`, `j` | Pose lawan 10 kali per detik, untuk kerangka di atas video kabur |
 | `reveal` | `both` | `true` kalau kedua pemain setuju |
 | `paused` | `reason`, `until` | Pemain keluar frame atau terputus |

@@ -17,6 +17,8 @@ Setiap sendi punya dua jenis koordinat:
 
 Satu satuan gambar sama panjangnya di sumbu mendatar dan menurun, jadi `iy` tidak diukur dari tinggi gambar. Kalau tidak, jarak vertikal yang sama berubah-ubah tergantung rasio kamera (misalnya 16:9 vs 4:3), dan semua ambang dalam S ikut bergeser.
 
+Untuk digambar di layar, browser juga membaca mata, telinga, lutut, dan pergelangan kaki (18 titik bernomor, `apps/web/src/game/skeleton.ts`). Titik tambahan itu tidak dipakai aturan dan tidak dikirim ke server.
+
 Ditambah `v`: tingkat keyakinan bahwa sendi itu terlihat (0 sampai 1).
 
 Kenapa perlu koordinat dunia: pukulan lurus ke arah kamera hampir tidak menggeser tangan di gambar 2D, karena tangan bergerak menjauh dari badan ke arah lensa. Koordinat dunia memberi kedalaman, jadi lengan yang lurus ke depan tetap terukur.
@@ -61,6 +63,24 @@ Guard aktif kalau **kedua** pergelangan tangan memenuhi dua syarat sekaligus:
 2. jaraknya ke hidung paling jauh 0,9 S.
 
 Guard tidak membuat pukulan meleset, tapi mengurangi damage (bagian 6) dan menghabiskan stamina pemain yang bertahan.
+
+### 3.3 Daya tahan guard dan guard pecah
+
+Setiap pemain punya bar guard 0 sampai 100 (`RULES.guard`). Pukulan yang tertahan guard mengurangi bar sebesar biaya × power:
+
+| Pukulan | Biaya | Pukulan penuh sampai pecah (dari 100) |
+| --- | --- | --- |
+| Lurus | 12 | 9 |
+| Hook | 16 | 7 |
+| Uppercut | 20 | 5 |
+
+- Pukulan lemah (stamina habis, bagian 7) mengikis 0,4 kali biaya biasa. Zona kepala dan badan sama.
+- Bar mencapai 0 → guard **pecah** selama 3 detik. Pukulan yang memecahkan masih dihitung tertahan; pukulan berikutnya kena penuh walaupun tangan di depan wajah. Slip dan duck tetap berfungsi.
+- Setelah 3 detik bar kembali ke 50 dan guard berfungsi lagi.
+- Bar pulih 5 per detik, mulai 1,5 detik setelah pukulan terakhir yang tertahan.
+- Bar penuh lagi di awal ronde dan setelah bangun dari knockdown. Guard untuk bangun (bagian 9) hanya melihat posisi tangan.
+
+Contoh: bar 100 menahan dua uppercut power 1,0 → 60. Diam 3,5 detik memulihkan 5 × (3,5 − 1,5) = 10, jadi 70.
 
 ## 4. Deteksi pukulan
 
@@ -269,6 +289,18 @@ Penilaian memakai frame pertama yang waktunya paling sedikit 0,6 detik setelah t
 
 Kalau pemain tidak terlacak di frame itu, dianggap gagal. Berhasil +15, gagal −10. Tanda yang penilaiannya akan jatuh setelah sesi selesai tidak dimunculkan. Skor boleh negatif.
 
+### Tahan!
+
+Serangan beruntun mulai 2,5 detik setelah tanda "Hindari!" dinilai. Isinya 4 sampai 6 pukulan (acak) dengan jenis acak dan power 0,75. Pukulan pertama datang 1 detik setelah tanda muncul, berikutnya tiap 0,45 detik. Serangan yang tidak selesai sebelum sesi habis tidak dimunculkan. Target yang masih tampil ditarik tanpa dihitung terlewat, dan target baru tidak muncul selama serangan.
+
+Setiap pukulan mengarah ke tengah kepala (`aimX` = 0) dan dinilai dengan aturan bagian 5:
+
+| Hasil | Poin | Bar guard |
+| --- | --- | --- |
+| Tertahan guard | +3 | berkurang (bagian 3.3) |
+| Meleset karena slip atau duck | +5 | tetap |
+| Kena (tangan turun atau guard pecah) | −5 | tetap |
+
 ### Hasil
 
-Layar hasil menampilkan skor, jumlah target muncul, target kena, pukulan dilempar, akurasi (target kena dibagi pukulan dilempar), rata-rata waktu reaksi, pukulan per menit, dan jumlah "Hindari!" berhasil dari total.
+Layar hasil menampilkan skor, jumlah target muncul, target kena, pukulan dilempar, akurasi (target kena dibagi pukulan dilempar), rata-rata waktu reaksi, pukulan per menit, dan jumlah "Hindari!" berhasil dari total, serangan yang ditahan, dihindari, dan masuk, serta berapa kali guard pecah.
