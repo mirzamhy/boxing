@@ -38,6 +38,8 @@ Tes kamera pertama (12 Desember 2026): sekitar 50 fps, kadang turun ke 12. Jab s
 
 Belajar dasar (12 Desember 2026): pelajaran delapan langkah untuk pemula dan bilah yang menyebut siapa yang sedang memukul.
 
+Tes kamera kedua (12 Desember 2026): semua langkah Belajar dasar selesai kecuali jab, yang macet sekitar 35 detik. Ditambah aturan jab ke arah lensa (mekanik 4.1) dan model pose `full`. Pada rekaman yang sama, jab terbaca sekitar 20 kali, sebelumnya 1 sampai 4.
+
 Ditunda dari review F2:
 - F3: nama panggilan juga disimpan saat mengetik; jumlah frame minimal untuk kalibrasi; logika loop halaman dipindah ke pengendali murni yang bisa dites.
 - F4: server memvalidasi nilai sendi dan membatasi `t` terhadap waktu terima; batas laju frame per pemain; penilaian "Hindari!" memakai waktu frame, bukan view terakhir.

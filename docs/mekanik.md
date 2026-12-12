@@ -110,6 +110,18 @@ Pada kamera asli `ext` saat guard sering terbaca 0,55 sampai 0,75, bukan 0,3, ka
 
 Contoh: frame t=0 ms `ext` 0,33 (guard), t=50 `ext` 0,62, t=100 `ext` 0,94 dengan siku 172°. Semua syarat terpenuhi di t=100, jadi pukulan lurus tercatat di t=100.
 
+**Jab ke arah lensa.** Kamera depan tidak bisa mengukur lengan yang menjulur lurus ke arahnya: pada rekaman asli `ext` mentok di 0,76 sampai 0,89. Karena itu pukulan lurus juga terhitung kalau, dalam S dan diukur terhadap bahu tangan itu:
+
+1. siku naik minimal 0,35 dalam 300 ms terakhir dan sekarang paling rendah 0,5 di bawah bahu;
+2. pergelangan sekarang paling rendah 0,1 di bawah bahu, dan saat siku paling rendah tadi paling rendah 0,7 di bawah bahu (mulai dari guard, bukan dari perut seperti uppercut);
+3. pergelangan tidak menyeberang: posisinya paling jauh 0,6 ke arah dalam, dan gesernya ke samping paling banyak 0,6;
+4. pergelangan sudah berhenti bergeser (paling banyak 0,25 dalam 70 ms), supaya hook yang lewat tidak terbaca jab;
+5. `ext` minimal 0,5.
+
+Power-nya = kecepatan siku naik (S per detik) ÷ 5, dibatasi 0,5 sampai 1.
+
+Pergelangan yang lebih dari 0,1 m di belakang bahu tidak pernah dihitung pukulan lurus.
+
 ### 4.2 Hook dan uppercut
 
 Hook dan uppercut dilempar dengan siku menekuk, jadi `ext` tidak pernah sampai 0,9. Keduanya dideteksi dari gerakan pergelangan **terhadap titik tengah bahu** di gambar, supaya maju, merunduk, atau bergeser tidak terbaca sebagai pukulan. Kalau bahu sedang terlihat lebih lebar dari S (pemain mendekat), lebar yang sekarang yang dipakai:
@@ -136,7 +148,9 @@ Hook dan uppercut hanya membaca frame sejak tangan siap lagi (bagian 4.3). Gerak
 
 Setelah satu pukulan tercatat, tangan yang sama baru bisa mencatat pukulan berikutnya kalau:
 - sudah lewat 250 ms, **dan**
-- `ext` sudah turun lagi ke ≤ 0,80 (tangan ditarik kembali).
+- `ext` sudah turun lagi ke ≤ 0,80, atau siku sudah turun lagi ke 0,55 S di bawah bahu (tangan ditarik kembali).
+
+Dua tangan yang terbaca memukul dalam jarak kurang dari 120 ms dihitung satu, karena badan yang memutar ikut menggerakkan tangan satunya. Yang diambil yang lebih dulu, atau yang lebih kuat kalau di frame yang sama.
 
 Riwayat tangan itu dikosongkan setelah pukulan tercatat, supaya satu gerakan tidak terhitung dua kali. Selama jeda, frame tetap dicatat ke riwayat, sehingga awal tarikan tangan bisa menjadi titik awal pukulan lurus berikutnya (jab beruntun yang cepat tetap terhitung).
 
@@ -271,7 +285,7 @@ Kiri dan kanan adalah kiri dan kanan pemain sendiri. Video sendiri ditampilkan s
 
 | Jenis | Warna | Posisi yang mungkin |
 | --- | --- | --- |
-| Lurus | putih | 6 posisi (kepala dan badan, tiga lajur) |
+| Lurus | putih | kepala, tiga lajur |
 | Hook | kuning | kepala tengah, badan tengah |
 | Uppercut | biru | kepala tengah |
 
@@ -280,7 +294,7 @@ Jenis dipilih acak dengan peluang sama, lalu posisi dipilih acak dari kolom kana
 Target kena kalau ketiga syarat ini terpenuhi:
 1. jenis pukulan sama dengan jenis target;
 2. zona sama, dengan zona pukulan ditentukan seperti bagian 5 (`aimY` ≥ −0,3 berarti kepala);
-3. khusus pukulan lurus: |`aimX` − `x` target| ≤ 0,5 S.
+3. khusus pukulan lurus: lajur kiri harus tangan kiri, lajur kanan harus tangan kanan, lajur tengah boleh keduanya.
 
 Hook dan uppercut cukup memenuhi syarat 1 dan 2, karena saat pukulan melengkung terdeteksi tangan sudah berpindah 1,2 S dan titik akhirnya tidak menggambarkan arah bidikan.
 

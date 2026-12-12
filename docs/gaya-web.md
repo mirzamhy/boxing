@@ -103,7 +103,7 @@ Semua animasi memakai `transform` dan `opacity` saja. Kalau `prefers-reduced-mot
 - **Warna lingkaran**: putih (jab), kuning (hook), biru (uppercut) dengan tulisan "Pukul!" = pukulanmu. Merah di wajah dengan tulisan "MUSUH" = pukulan musuh.
 - **Panel "Pukulanmu"**: tiga pukulan terakhir dengan alasannya, lalu ukuran kedua lengan.
 - **Panduan "Gerakan"**: dibuka lewat tombol saat kalibrasi atau setelah selesai. Angkanya diambil dari `RULES`.
-- **Belajar dasar**: satu gerakan per langkah tanpa batas waktu, dengan contoh bergerak di panel kanan. Pukulan yang salah dijelaskan ("Itu terbaca uppercut. ..."). Setelah 20 detik tanpa hasil muncul bantuan, dan setiap langkah bisa dilewati.
+- **Belajar dasar**: satu gerakan per langkah tanpa batas waktu, dengan contoh bergerak di panel kanan. Pukulan yang salah dijelaskan ("Itu terbaca uppercut. ..."). Setelah 10 detik tanpa hasil muncul bantuan, dan setiap langkah bisa dilewati.
 
 ## 7. Suara
 

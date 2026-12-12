@@ -28,7 +28,7 @@
 | Bahasa | TypeScript 5 di semua bagian | Aturan main ditulis sekali, dipakai di server dan browser |
 | Monorepo | npm workspaces | Sudah bawaan npm, tanpa alat tambahan |
 | Klien | Vite 6, tanpa framework UI | Halaman sedikit, performa kamera lebih penting |
-| Pose | `@mediapipe/tasks-vision` PoseLandmarker (model `pose_landmarker_lite`, mode VIDEO, delegate GPU) | Jalan di browser, gratis, memberi koordinat gambar dan dunia |
+| Pose | `@mediapipe/tasks-vision` PoseLandmarker (model `pose_landmarker_full`, mode VIDEO, delegate GPU) | Jalan di browser, gratis, memberi koordinat gambar dan dunia |
 | Server | Node 24 LTS, `ws` 8 | Ringan, cukup untuk WebSocket dan signaling |
 | Tes | Vitest | Satu alat tes untuk semua workspace |
 | TURN | coturn di VPS yang sama | Murah, bisa dikendalikan sendiri |
