@@ -159,6 +159,10 @@ describe('Practice: akhir sesi', () => {
       punchesPerMin: 2,
       dodges: 0,
       dodgesOk: 0,
+      blocked: 0,
+      evaded: 0,
+      taken: 0,
+      guardBreaks: 0,
     });
   });
 });
@@ -176,5 +180,73 @@ describe('Practice: tanda menghindar di akhir sesi', () => {
     for (let t = 59_500; t <= 60_000; t += 100) run(t);
     expect(cues).toEqual([19_500, 29_500, 39_500, 49_500]);
     expect(p.phase).toBe('done');
+  });
+});
+
+describe('Practice: Tahan! dan bar guard', () => {
+  // rng 0: 4 pukulan lurus, masing-masing memakan 12 x 0,75 = 9 guard.
+  // Tanda hindar 8000, dinilai 8600, kombo mulai 11.100, pukulan 12.100 / 12.550 / 13.000 / 13.450.
+  const guardUp: BodyView = { head: { x: 0, y: 0 }, guard: true };
+  function combo(v: BodyView | null, prep: (p: Practice) => void = () => {}) {
+    const p = new Practice(0, rng0);
+    p.update(8000, [], v);
+    p.update(8600, [], v);
+    expect(only(p.update(11_099, [], v), 'combo')).toEqual([]);
+    const start = only(p.update(11_100, [], v), 'combo')[0]!;
+    expect(start.combo.punches.map((x) => x.at)).toEqual([12_100, 12_550, 13_000, 13_450]);
+    prep(p);
+    const ev: PracticeEvent[] = [];
+    for (let t = 12_099; t <= 13_500; t += 1) ev.push(...p.update(t, [], v));
+    return { p, ev };
+  }
+
+  it('guard menahan semua: +3 per pukulan, bar 100 jadi 64', () => {
+    const { p, ev } = combo(guardUp);
+    expect(only(ev, 'incoming').map((e) => [e.result, e.points])).toEqual(Array(4).fill(['blocked', 3]));
+    expect(p.guard.value).toBeCloseTo(64, 6);
+    expect(only(ev, 'comboEnd')).toHaveLength(1);
+    expect(p.combo).toBeNull();
+  });
+
+  it('guard turun: −5 per pukulan, bar tetap', () => {
+    const { p, ev } = combo(view(0));
+    expect(only(ev, 'incoming').map((e) => [e.result, e.points])).toEqual(Array(4).fill(['hit', -5]));
+    expect(p.guard.value).toBe(100);
+  });
+
+  it('duck: pukulan meleset, +5, bar tetap', () => {
+    const { p, ev } = combo(view(0, -0.7));
+    expect(only(ev, 'incoming').every((e) => e.result === 'miss' && e.points === 5)).toBe(true);
+    expect(p.guard.value).toBe(100);
+  });
+
+  it('sisa guard 10: pecah di pukulan kedua, dua pukulan berikutnya masuk', () => {
+    const { p, ev } = combo(guardUp, (q) => {
+      q.guard.value = 10;
+      q.guard.lastBlockAt = 12_000;
+    });
+    expect(only(ev, 'incoming').map((e) => e.result)).toEqual(['blocked', 'blocked', 'hit', 'hit']);
+    expect(only(ev, 'guardBreak')).toHaveLength(1);
+    expect(p.stats()).toMatchObject({ blocked: 2, taken: 2, guardBreaks: 1 });
+    expect(only(p.update(15_549, [], guardUp), 'guardBack')).toEqual([]);
+    expect(only(p.update(15_550, [], guardUp), 'guardBack')).toHaveLength(1);
+    expect(p.guard.value).toBe(50);
+  });
+
+  it('target yang tampil ditarik saat kombo mulai dan tidak dihitung', () => {
+    const p = new Practice(0, rng0);
+    p.update(8000, [], guardUp);
+    p.update(8600, [], guardUp);
+    p.update(11_000, [], guardUp);
+    const before = p.stats().targets;
+    expect(p.target).not.toBeNull();
+    p.update(11_100, [], guardUp);
+    expect(p.target).toBeNull();
+    expect(p.stats().targets).toBe(before - 1);
+  });
+
+  it('tidak ada target baru selama kombo', () => {
+    const { ev } = combo(guardUp);
+    expect(only(ev, 'target')).toEqual([]);
   });
 });
