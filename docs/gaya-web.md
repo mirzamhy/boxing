@@ -40,8 +40,9 @@ Skala: 14 / 16 / 20 / 28 / 40 / 64 / 120 px. Angka 120 px hanya untuk hitung mun
 
 | Rute | Halaman | Isi utama |
 | --- | --- | --- |
-| `/` | Beranda | Judul JOTOS, satu kalimat penjelasan, tombol "Main dengan teman", "Cari lawan", "Latihan". Kolom nama panggilan |
-| `/latihan` | Latihan | Kalibrasi lalu sesi 60 detik |
+| `/` | Beranda | Judul JOTOS, satu kalimat penjelasan, tombol "Main dengan teman", "Cari lawan", "Belajar dasar", "Latihan 60 detik". Kolom nama panggilan |
+| `/latihan` | Latihan | Kalibrasi lalu sesi 60 detik. Pemain baru diarahkan ke pelajaran dasar dulu |
+| `/latihan?dasar` | Belajar dasar | Kalibrasi lalu delapan langkah: guard, jab, hook, uppercut, slip kiri, slip kanan, duck, tahan pukulan |
 | `/main` | Lobi | Buat room, gabung dengan kode, atau masuk antrean acak |
 | `/r/:kode` | Room | Ruang tunggu, kalibrasi, pertandingan, hasil, dalam satu halaman dengan beberapa tahap |
 
@@ -98,8 +99,11 @@ Semua animasi memakai `transform` dan `opacity` saja. Kalau `prefers-reduced-mot
 - **Kerangka** di atas video: lengan biru muda, leher merah, sisi kanan oranye, sisi kiri kuning, dan 18 sendi bernomor. Titik pergelangan jadi hijau dan membesar kalau tangan itu di posisi guard. Lengan yang baru memukul menebal 350 ms dengan warna jenis pukulannya. Tombol tampilan berganti antara "Kamera + rangka" dan "Rangka saja"; kerangka selalu tampil. Tiap tangan punya lingkaran dan tulisan KIRI/KANAN.
 - **Bar guard** di kiri atas: angka, bar, dan berapa pukulan lagi sampai pecah. Oranye di bawah atau sama dengan 30, "PECAH" dengan hitungan pulih saat guard pecah.
 - **Sikap** di kanan atas: GUARD, SLIP KIRI/KANAN, DUCK, TANGAN KIRI/KANAN TURUN, TERBUKA, GUARD PECAH.
-- **Panel "Terdeteksi"**: tiga pukulan terakhir dengan alasannya, lalu ukuran kedua lengan.
-- **Panduan "Gerakan"**: terbuka otomatis saat pertama kali. Angkanya diambil dari `RULES`.
+- **Bilah giliran** di atas video: krem = giliranmu memukul, merah = musuh memukul, abu-abu = siap. Isinya satu kalimat tentang yang harus dilakukan.
+- **Warna lingkaran**: putih (jab), kuning (hook), biru (uppercut) dengan tulisan "Pukul!" = pukulanmu. Merah di wajah dengan tulisan "MUSUH" = pukulan musuh.
+- **Panel "Pukulanmu"**: tiga pukulan terakhir dengan alasannya, lalu ukuran kedua lengan.
+- **Panduan "Gerakan"**: dibuka lewat tombol saat kalibrasi atau setelah selesai. Angkanya diambil dari `RULES`.
+- **Belajar dasar**: satu gerakan per langkah tanpa batas waktu, dengan contoh bergerak di panel kanan. Pukulan yang salah dijelaskan ("Itu terbaca uppercut. ..."). Setelah 20 detik tanpa hasil muncul bantuan, dan setiap langkah bisa dilewati.
 
 ## 7. Suara
 

@@ -36,6 +36,8 @@ Tambahan setelah F2 (12 Desember 2026): kerangka berwarna bernomor, panel "Terde
 
 Tes kamera pertama (12 Desember 2026): sekitar 50 fps, kadang turun ke 12. Jab sering terbaca uppercut atau hook dan "Hindari!" 0 dari 5. Detektor disetel ulang dari rekaman itu (mekanik 2.1, 4, 11); perlu diuji lagi langsung.
 
+Belajar dasar (12 Desember 2026): pelajaran delapan langkah untuk pemula dan bilah yang menyebut siapa yang sedang memukul.
+
 Ditunda dari review F2:
 - F3: nama panggilan juga disimpan saat mengetik; jumlah frame minimal untuk kalibrasi; logika loop halaman dipindah ke pengendali murni yang bisa dites.
 - F4: server memvalidasi nilai sendi dan membatasi `t` terhadap waktu terima; batas laju frame per pemain; penilaian "Hindari!" memakai waktu frame, bukan view terakhir.
