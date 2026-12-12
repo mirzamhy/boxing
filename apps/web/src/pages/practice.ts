@@ -1,5 +1,5 @@
 import {
-  RULES, blocksLeft, createPlayerFeed, guardHands,
+  RULES, type ArenaIssue, type ArenaStatus, blocksLeft, createPlayerFeed, guardHands,
   type BodyView, type Calibration, type GuardState, type PlayerFeed, type PoseFrame, type PunchEvent, type PunchKind, type Side,
 } from '@jotos/shared';
 import { cameraErrorMessage } from '../camera/camera';
@@ -9,10 +9,10 @@ import type { PoseSource } from '../camera/source';
 import { createCalibrationFlow, type CalibStatus } from '../game/calibration-flow';
 import { createDebugPanel } from '../game/debug-panel';
 import { debugMetrics } from '../game/debug-metrics';
-import { KIND_COLOR, KIND_LABEL, drawGuide, drawIncoming, drawTarget, fitCanvas } from '../game/draw';
+import { KIND_COLOR, KIND_LABEL, drawArena, drawDodgeZones, drawGuide, drawIncoming, drawTarget, fitCanvas, type DodgeHint } from '../game/draw';
 import { exampleSvg } from '../game/figures';
 import { LEGEND, guideHtml } from '../game/guide';
-import { GUARD_HOLD_MS, INCOMING_MS, LESSON, Lesson, type LessonEvent } from '../game/lesson';
+import { GUARD_HOLD_MS, INCOMING_MS, LESSON, Lesson, type LessonEvent, type LessonId } from '../game/lesson';
 import { Practice, type CueFrom, type PracticeEvent, type PracticeStats } from '../game/practice-engine';
 import { punchReason, punchTitle, stance } from '../game/readout';
 import { drawGrid, drawSkeleton } from '../game/skeleton';
@@ -33,6 +33,15 @@ const CUE_TEXT: Record<CueFrom, string> = {
   kiri: 'HINDARI! Geser ke kanan',
   kanan: 'HINDARI! Geser ke kiri',
   atas: 'HINDARI! Merunduk',
+};
+// Daerah aman yang diwarnai hijau saat menghindar.
+const CUE_ZONE: Record<CueFrom, DodgeHint> = { kiri: 'kanan-turun', kanan: 'kiri-turun', atas: 'semua' };
+const LESSON_ZONE: Partial<Record<LessonId, DodgeHint>> = { slipLeft: 'kiri', slipRight: 'kanan', duck: 'turun' };
+const ARENA_TEXT: Record<ArenaIssue, string> = {
+  kiri: 'Keluar arena! Geser ke kanan.',
+  kanan: 'Keluar arena! Geser ke kiri.',
+  dekat: 'Terlalu dekat! Mundur.',
+  jauh: 'Terlalu jauh! Maju.',
 };
 // Kalimat di bilah atas video: siapa yang sedang memukul dan apa yang harus dilakukan.
 const MY_TURN: Record<PunchKind, string> = {
@@ -128,6 +137,7 @@ export function mountPractice(root: HTMLElement): () => void {
   let countdownEnds = 0;
   let lastFrame: PoseFrame | null = null;
   let lastView: BodyView | null = null;
+  let arena: ArenaStatus = { issue: null, out: false };
   let lastCalib: CalibStatus | null = null;
   let glow: { side: Side; color: string; until: number } | null = null;
 
@@ -240,6 +250,7 @@ export function mountPractice(root: HTMLElement): () => void {
   function stepLesson(t: number, f: PoseFrame | null): void {
     const l = lesson!;
     const punches = accept(f);
+    drawZones(l.paused ? undefined : LESSON_ZONE[l.step.id]);
     for (const e of l.update(t, punches, lastView)) handleLesson(e);
     if (l.finished) return;
     showLesson(l);
@@ -310,7 +321,9 @@ export function mountPractice(root: HTMLElement): () => void {
   function showReadout(f: PoseFrame, c: Calibration): void {
     const hands = lastView ? guardHands(f, c) : null;
     const m = lastView ? debugMetrics(f, c) : null;
-    const s = stance(lastView, hands, practice?.guard ?? null);
+    const s = arena.out
+      ? { label: 'KELUAR ARENA', cls: 'warn' }
+      : stance(lastView, hands, practice?.guard ?? null);
     setText(stanceEl, s.label);
     stanceEl.className = `stance ${s.cls}`;
     for (const side of ['left', 'right'] as const) {
@@ -394,6 +407,9 @@ export function mountPractice(root: HTMLElement): () => void {
       else if (phase === 'lesson') stepLesson(t, f);
       else if (phase === 'countdown') stepCountdown(t, f);
       else if (phase === 'session') stepSession(t, f);
+      if (arena.issue && (phase === 'lesson' || phase === 'countdown' || phase === 'session')) {
+        setTurn(ARENA_TEXT[arena.issue], 'enemy');
+      }
       // Paling akhir, supaya target dan cincin serangan tidak menutupi penanda badan.
       drawBody(t);
 
@@ -408,6 +424,12 @@ export function mountPractice(root: HTMLElement): () => void {
       source = null;
       say('Ada masalah dengan kamera. Muat ulang halaman lalu coba lagi.');
     }
+  }
+
+  function drawZones(hint?: DodgeHint): void {
+    if (!feed) return;
+    if (hint) drawDodgeZones(ctx, feed.arena, feed.calib, hint);
+    drawArena(ctx, feed.arena, arena.issue);
   }
 
   function drawBody(t: number): void {
@@ -450,6 +472,7 @@ export function mountPractice(root: HTMLElement): () => void {
     if (!f || !feed) return [];
     const r = feed.accept(f);
     lastView = r.view;
+    arena = r.arena;
     for (const p of r.punches) {
       glow = { side: p.hand, color: KIND_COLOR[p.kind], until: performance.now() + PUNCH_GLOW_MS };
       showFlash(punchTitle(p));
@@ -460,6 +483,7 @@ export function mountPractice(root: HTMLElement): () => void {
 
   function stepCountdown(t: number, f: PoseFrame | null): void {
     accept(f);
+    drawZones();
     const left = Math.ceil((countdownEnds - t) / 1000);
     if (left > 0) {
       say(String(left), 'big');
@@ -473,6 +497,7 @@ export function mountPractice(root: HTMLElement): () => void {
   function stepSession(t: number, f: PoseFrame | null): void {
     const p = practice!;
     const punches = accept(f);
+    drawZones(p.cue ? CUE_ZONE[p.cue.from] : undefined);
     for (const e of p.update(t, punches, lastView)) handle(e);
 
     timer.textContent = String(Math.ceil(Math.max(0, p.endsAt - t) / 1000));
@@ -481,7 +506,7 @@ export function mountPractice(root: HTMLElement): () => void {
     const next = p.combo?.punches[p.combo.next];
     if (p.combo && next && lastFrame && calib) {
       drawIncoming(ctx, lastFrame, calib, next.kind, 1 - (next.at - t) / RULES.practice.comboGapMs);
-      say(`TAHAN! ${p.combo.punches.length - p.combo.next} pukulan lagi`, 'cue cue-tahan');
+      say(`TAHAN! ${p.combo.punches.length - p.combo.next} pukulan lagi`, 'cue');
     }
     if (phase !== 'session') return;
     if (p.cue) setTurn('Musuh memukul. Hindari dengan kepala!', 'enemy');
@@ -498,7 +523,7 @@ export function mountPractice(root: HTMLElement): () => void {
         showFlash(`+${e.points}`, 'gold');
         break;
       case 'cue':
-        say(CUE_TEXT[e.cue.from], `cue cue-${e.cue.from}`);
+        say(CUE_TEXT[e.cue.from], 'cue');
         break;
       case 'dodge':
         say('');

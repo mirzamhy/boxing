@@ -225,30 +225,7 @@
   font-size: var(--fs-40);
   color: var(--bg);
   background: var(--warn);
-}
-
-.stage-msg.cue-kiri {
-  left: 3%;
-  transform: none;
-  bottom: 45%;
-}
-
-.stage-msg.cue-kanan {
-  left: auto;
-  right: 3%;
-  transform: none;
-  bottom: 45%;
-}
-
-.stage-msg.cue-tahan {
   bottom: 4%;
-}
-
-.stage-msg.cue-atas {
-  white-space: nowrap;
-  font-size: clamp(var(--fs-14), 3.2cqw, var(--fs-40));
-  top: 4%;
-  bottom: auto;
 }
 
 .flash {

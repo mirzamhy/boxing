@@ -3,7 +3,7 @@ import {
   type Calibration, type PoseFrame,
 } from '@jotos/shared';
 
-export type CalibStep = 'need-body' | 'too-far' | 'need-guard' | 'holding' | 'done';
+export type CalibStep = 'need-body' | 'too-far' | 'too-near' | 'go-left' | 'go-right' | 'need-guard' | 'holding' | 'done';
 
 export interface CalibStatus {
   step: CalibStep;
@@ -15,6 +15,9 @@ export interface CalibStatus {
 export const CALIB_TEXT = {
   'need-body': 'Mundur sedikit, kepala sampai pinggang harus kelihatan.',
   'too-far': 'Maju sedikit, badanmu terlalu kecil di kamera.',
+  'too-near': 'Mundur sedikit, badanmu terlalu dekat.',
+  'go-left': 'Geser ke kiri sampai di tengah layar.',
+  'go-right': 'Geser ke kanan sampai di tengah layar.',
   'need-guard': 'Angkat kedua tangan ke depan dagu, tahan 3 detik.',
   holding: 'Tahan…',
   done: 'Siap!',
@@ -65,6 +68,15 @@ export function createCalibrationFlow(): CalibrationFlow {
       if (dist2(f.j.lShoulder, f.j.rShoulder) < RULES.calib.minShoulderImg) {
         reset();
         return status('too-far');
+      }
+      // Arena butuh ruang yang sama di kedua sisi, jadi pemain mulai dekat tengah gambar.
+      if (dist2(f.j.lShoulder, f.j.rShoulder) > RULES.calib.maxShoulderImg) {
+        reset();
+        return status('too-near');
+      }
+      if (Math.abs(f.j.nose.ix - 0.5) > RULES.calib.maxOffCenter) {
+        reset();
+        return status(f.j.nose.ix > 0.5 ? 'go-left' : 'go-right');
       }
       if (!guardPose(f)) {
         reset();

@@ -1,4 +1,4 @@
-import { RULES, type Calibration, type PoseFrame, type PunchKind } from '@jotos/shared';
+import { RULES, type Arena, type ArenaIssue, type Calibration, type PoseFrame, type PunchKind } from '@jotos/shared';
 import type { Target } from './practice-engine';
 
 export const KIND_COLOR: Record<PunchKind, string> = {
@@ -104,5 +104,55 @@ export function drawIncoming(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'bottom';
   ctx.fillText(`${KIND_LABEL[kind]} MUSUH`, x, Math.max(size + 8, y - full - 8), full * 1.5);
+  ctx.restore();
+}
+
+export type DodgeHint = 'kiri' | 'kanan' | 'turun' | 'kanan-turun' | 'kiri-turun' | 'semua';
+
+// Tali arena di kiri dan kanan. Bagian luar digelapkan; tali jadi merah tebal di sisi yang dilewati.
+export function drawArena(ctx: CanvasRenderingContext2D, a: Arena, issue: ArenaIssue | null): void {
+  const { width: W, height: H } = ctx.canvas;
+  const sides = [
+    { x: a.left * W, from: 0, hot: issue === 'kiri' },
+    { x: a.right * W, from: a.right * W, hot: issue === 'kanan' },
+  ];
+  ctx.save();
+  for (const s of sides) {
+    ctx.fillStyle = s.hot ? 'rgba(215, 38, 61, 0.45)' : 'rgba(14, 15, 18, 0.5)';
+    ctx.fillRect(s.from, 0, s.from === 0 ? s.x : W - s.x, H);
+    ctx.lineWidth = s.hot ? 8 : 4;
+    ctx.strokeStyle = s.hot ? '#D7263D' : '#EDE6D6';
+    ctx.beginPath();
+    ctx.moveTo(s.x, 0);
+    ctx.lineTo(s.x, H);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// Daerah aman untuk kepala (titik 0) saat harus menghindar, memakai batas yang sama dengan penilaian.
+export function drawDodgeZones(ctx: CanvasRenderingContext2D, a: Arena, c: Calibration, hint: DodgeHint): void {
+  const { width: W, height: H } = ctx.canvas;
+  const slip = RULES.practice.slipX * c.shoulderImg;
+  const left = (c.noseX - slip) * W;
+  const right = (c.noseX + slip) * W;
+  const low = (c.noseY - RULES.defense.duckY * c.shoulderImg) * W;
+  const zones: Array<readonly [number, number, number, number]> = [];
+  if (/kiri|semua/.test(hint)) zones.push([a.left * W, 0, left - a.left * W, H]);
+  if (/kanan|semua/.test(hint)) zones.push([right, 0, a.right * W - right, H]);
+  if (/turun|semua/.test(hint)) {
+    const from = /kiri|semua/.test(hint) ? left : a.left * W;
+    const to = /kanan|semua/.test(hint) ? right : a.right * W;
+    zones.push([from, low, to - from, H - low]);
+  }
+  ctx.save();
+  ctx.fillStyle = 'rgba(59, 178, 115, 0.28)';
+  ctx.strokeStyle = '#3BB273';
+  ctx.lineWidth = 3;
+  ctx.setLineDash([12, 8]);
+  for (const [x, y, w, h] of zones) {
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeRect(x, y, w, h);
+  }
   ctx.restore();
 }
