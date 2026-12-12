@@ -28,6 +28,7 @@ export interface Cue {
   from: CueFrom;
   at: number;
   judgeAt: number;
+  dodged: boolean; // sudah sempat menghindar sejak tanda muncul
 }
 
 // Serangan beruntun yang harus ditahan guard atau dihindari.
@@ -171,8 +172,9 @@ export class Practice {
       this.target = null;
     }
 
-    if (this.cue && t >= this.cue.judgeAt) {
-      const ok = dodged(this.cue.from, view);
+    if (this.cue && t > this.cue.at && dodged(this.cue.from, view)) this.cue.dodged = true;
+    if (this.cue && (this.cue.dodged || t >= this.cue.judgeAt)) {
+      const ok = this.cue.dodged;
       const points = ok ? P.dodgeOk : P.dodgeFail;
       this.score += points;
       this.n.dodges++;
@@ -214,7 +216,7 @@ export class Practice {
     }
 
     if (!this.cue && t >= this.nextCueAt && t + P.dodgeWindowMs <= this.endsAt) {
-      const cue: Cue = { from: pick(CUES, this.rng), at: t, judgeAt: t + P.dodgeWindowMs };
+      const cue: Cue = { from: pick(CUES, this.rng), at: t, judgeAt: t + P.dodgeWindowMs, dodged: false };
       this.cue = cue;
       ev.push({ type: 'cue', cue });
     }

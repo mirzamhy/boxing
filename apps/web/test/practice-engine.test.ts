@@ -103,16 +103,24 @@ describe('Practice: target', () => {
 describe('Practice: Hindari!', () => {
   function cueAt8000(v: BodyView | null) {
     const p = new Practice(0, rng0);
-    const cue = only(p.update(8000, [], null), 'cue');
-    expect(cue).toEqual([{ type: 'cue', cue: { from: 'kiri', at: 8000, judgeAt: 8600 } }]);
-    expect(only(p.update(8599, [], v), 'dodge')).toEqual([]);
-    return { p, dodge: only(p.update(8600, [], v), 'dodge') };
+    const cue = structuredClone(only(p.update(8000, [], null), 'cue'));
+    expect(cue).toEqual([{ type: 'cue', cue: { from: 'kiri', at: 8000, judgeAt: 9000, dodged: false } }]);
+    expect(only(p.update(8000, [], v), 'dodge')).toEqual([]);
+    return { p, dodge: only(p.update(9000, [], v), 'dodge') };
   }
 
   it('slip ke kanan saat pukulan dari kiri: +15', () => {
     const { p, dodge } = cueAt8000(view(0.7));
-    expect(dodge).toEqual([{ type: 'dodge', cue: { from: 'kiri', at: 8000, judgeAt: 8600 }, ok: true, points: 15 }]);
+    expect(dodge).toEqual([{ type: 'dodge', cue: { from: 'kiri', at: 8000, judgeAt: 9000, dodged: true }, ok: true, points: 15 }]);
     expect(p.score).toBe(15);
+  });
+
+  it('slip sebentar lalu kembali ke tengah tetap berhasil, dinilai saat itu juga', () => {
+    const p = new Practice(0, rng0);
+    p.update(8000, [], view(0));
+    expect(only(p.update(8300, [], view(0.1)), 'dodge')).toEqual([]);
+    expect(only(p.update(8500, [], view(0.7)), 'dodge')[0]).toMatchObject({ ok: true, points: 15 });
+    expect(only(p.update(9000, [], view(0)), 'dodge')).toEqual([]);
   });
 
   it('diam di tengah: −10', () => {
@@ -171,11 +179,11 @@ describe('Practice: tanda menghindar di akhir sesi', () => {
   it('tanda yang jatuh tempo 59.500 tidak dikeluarkan karena penilaiannya lewat akhir sesi', () => {
     // rng tetap 0,5 → jeda tanda = 8000 + 0,5 x 4000 = 10.000 ms.
     // Update sengaja dipanggil terlambat (19.500, lalu tiap +10.000) supaya tanda ke-5
-    // jatuh tempo tepat di 59.500; 59.500 + 600 > 60.000.
+    // jatuh tempo tepat di 59.500; 59.500 + 1000 > 60.000.
     const p = new Practice(0, () => 0.5);
     const cues: number[] = [];
     const run = (t: number) => { for (const e of only(p.update(t, [], null), 'cue')) cues.push(e.cue.at); };
-    for (const t of [0, 19_500, 20_100, 29_500, 30_100, 39_500, 40_100, 49_500, 50_100]) run(t);
+    for (const t of [0, 19_500, 20_500, 29_500, 30_500, 39_500, 40_500, 49_500, 50_500]) run(t);
     expect(cues).toEqual([19_500, 29_500, 39_500, 49_500]);
     for (let t = 59_500; t <= 60_000; t += 100) run(t);
     expect(cues).toEqual([19_500, 29_500, 39_500, 49_500]);
@@ -185,18 +193,19 @@ describe('Practice: tanda menghindar di akhir sesi', () => {
 
 describe('Practice: Tahan! dan bar guard', () => {
   // rng 0: 4 pukulan lurus, masing-masing memakan 12 x 0,75 = 9 guard.
-  // Tanda hindar 8000, dinilai 8600, kombo mulai 11.100, pukulan 12.100 / 12.550 / 13.000 / 13.450.
+  // Tanda hindar 8000, dinilai 9000, kombo mulai 11.500, pukulan 12.500 / 12.950 / 13.400 / 13.850.
   const guardUp: BodyView = { head: { x: 0, y: 0 }, guard: true };
   function combo(v: BodyView | null, prep: (p: Practice) => void = () => {}) {
     const p = new Practice(0, rng0);
     p.update(8000, [], v);
-    p.update(8600, [], v);
-    expect(only(p.update(11_099, [], v), 'combo')).toEqual([]);
-    const start = only(p.update(11_100, [], v), 'combo')[0]!;
-    expect(start.combo.punches.map((x) => x.at)).toEqual([12_100, 12_550, 13_000, 13_450]);
+    // Duck langsung lolos di 8001, yang lain dinilai di 9000; kombo mulai 2,5 detik setelah dinilai.
+    p.update(9000, [], v);
+    expect(only(p.update(11_499, [], v), 'combo')).toEqual([]);
+    const start = only(p.update(11_500, [], v), 'combo')[0]!;
+    expect(start.combo.punches.map((x) => x.at)).toEqual([12_500, 12_950, 13_400, 13_850]);
     prep(p);
     const ev: PracticeEvent[] = [];
-    for (let t = 12_099; t <= 13_500; t += 1) ev.push(...p.update(t, [], v));
+    for (let t = 12_499; t <= 13_900; t += 1) ev.push(...p.update(t, [], v));
     return { p, ev };
   }
 
@@ -223,24 +232,24 @@ describe('Practice: Tahan! dan bar guard', () => {
   it('sisa guard 10: pecah di pukulan kedua, dua pukulan berikutnya masuk', () => {
     const { p, ev } = combo(guardUp, (q) => {
       q.guard.value = 10;
-      q.guard.lastBlockAt = 12_000;
+      q.guard.lastBlockAt = 12_400;
     });
     expect(only(ev, 'incoming').map((e) => e.result)).toEqual(['blocked', 'blocked', 'hit', 'hit']);
     expect(only(ev, 'guardBreak')).toHaveLength(1);
     expect(p.stats()).toMatchObject({ blocked: 2, taken: 2, guardBreaks: 1 });
-    expect(only(p.update(15_549, [], guardUp), 'guardBack')).toEqual([]);
-    expect(only(p.update(15_550, [], guardUp), 'guardBack')).toHaveLength(1);
+    expect(only(p.update(15_949, [], guardUp), 'guardBack')).toEqual([]);
+    expect(only(p.update(15_950, [], guardUp), 'guardBack')).toHaveLength(1);
     expect(p.guard.value).toBe(50);
   });
 
   it('target yang tampil ditarik saat kombo mulai dan tidak dihitung', () => {
     const p = new Practice(0, rng0);
     p.update(8000, [], guardUp);
-    p.update(8600, [], guardUp);
+    p.update(9000, [], guardUp);
     p.update(11_000, [], guardUp);
     const before = p.stats().targets;
     expect(p.target).not.toBeNull();
-    p.update(11_100, [], guardUp);
+    p.update(11_500, [], guardUp);
     expect(p.target).toBeNull();
     expect(p.stats().targets).toBe(before - 1);
   });

@@ -128,7 +128,7 @@ export function mountPractice(root: HTMLElement): () => void {
 
   let view = (Number(localStorage.getItem(VIEW_KEY)) || 0) % VIEWS.length;
   const showView = () => {
-    viewBtn.textContent = VIEWS[view]!.label;
+    viewBtn.textContent = `Tampilan: ${VIEWS[view]!.label}`;
     viewBtn.setAttribute('aria-label', `Tampilan: ${VIEWS[view]!.label}. Tekan untuk mengganti.`);
     video.hidden = demo || !VIEWS[view]!.video;
   };
@@ -291,6 +291,7 @@ export function mountPractice(root: HTMLElement): () => void {
     if (f && s.step === 'done' && s.calib) {
       calib = s.calib;
       feed = createPlayerFeed(calib);
+      calib = feed.calib;
       beginCountdown(t);
     }
   }

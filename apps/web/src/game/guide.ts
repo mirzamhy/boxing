@@ -85,8 +85,8 @@ const CARDS: ReadonlyArray<{ fig: keyof typeof FIGURES; title: string; how: stri
   {
     fig: 'uppercut',
     title: 'Uppercut',
-    how: 'Turunkan tangan sedikit, lalu ayun ke atas dengan siku menekuk.',
-    detect: 'Syaratnya sama dengan hook, tetapi tangan lebih banyak naik daripada ke samping.',
+    how: 'Mulai dari guard, turunkan tangan sedikit, lalu ayun ke atas dengan siku menekuk.',
+    detect: 'Syarat jaraknya sama dengan hook, tetapi tangan lebih banyak naik daripada ke samping. Mengangkat tangan kembali ke guard tidak dihitung.',
     effect: punchEffect('uppercut'),
   },
   {
