@@ -100,6 +100,8 @@ Semua animasi memakai `transform` dan `opacity` saja. Kalau `prefers-reduced-mot
 - **Bar guard** di kiri atas: angka, bar, dan berapa pukulan lagi sampai pecah. Oranye di bawah atau sama dengan 30, "PECAH" dengan hitungan pulih saat guard pecah.
 - **Sikap** di kanan atas: GUARD, SLIP KIRI/KANAN, DUCK, TANGAN KIRI/KANAN TURUN, TERBUKA, GUARD PECAH.
 - **Bilah giliran** di atas video: krem = giliranmu memukul, merah = musuh memukul, abu-abu = siap. Isinya satu kalimat tentang yang harus dilakukan.
+- **Arena**: garis krem di kiri dan kanan, bagian luarnya digelapkan. Sisi yang dilewati jadi merah dan bilah giliran menyebut arah kembali.
+- **Daerah aman**: saat harus menghindar, tempat yang boleh dituju kepala (titik 0) diwarnai hijau.
 - **Warna lingkaran**: putih (jab), kuning (hook), biru (uppercut) dengan tulisan "Pukul!" = pukulanmu. Merah di wajah dengan tulisan "MUSUH" = pukulan musuh.
 - **Panel "Pukulanmu"**: tiga pukulan terakhir dengan alasannya, lalu ukuran kedua lengan.
 - **Panduan "Gerakan"**: dibuka lewat tombol saat kalibrasi atau setelah selesai. Angkanya diambil dari `RULES`.

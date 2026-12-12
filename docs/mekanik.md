@@ -54,6 +54,23 @@ Pemain selalu maju, mundur, dan bergeser selama main, jadi `noseX`, `noseY`, dan
 
 Contoh: slip 0,8 S yang ditahan 1 detik masih terbaca di atas 0,6 S. Pindah berdiri 1 S ke samping dianggap slip dulu, lalu jadi netral baru dalam waktu kurang dari 15 detik. Panjang lengan tidak ikut berubah.
 
+### 2.2 Batas arena
+
+Setiap pemain punya arena sendiri di depan kameranya (`RULES.arena`). Tengahnya posisi hidung saat kalibrasi dan tidak ikut bergeser, jadi pemain tidak bisa pelan-pelan berjalan keluar.
+
+| Batas | Aturan |
+| --- | --- |
+| Kiri dan kanan | Hidung paling jauh 2,0 S dari tengah, dan tidak lebih dekat dari 4% ke tepi gambar |
+| Terlalu dekat | Lebar bahu lebih dari 1,6 kali kalibrasi, atau hidung kurang dari 0,4 S dari tepi atas (kepala terpotong) |
+| Terlalu jauh | Lebar bahu kurang dari 0,55 kali kalibrasi |
+
+- Begitu lewat batas, layar langsung memberi peringatan. Setelah 0,7 detik pemain dihitung **keluar arena**.
+- Selama keluar arena: pukulannya tidak dihitung, guard dan menghindar tidak berlaku, jadi pukulan lawan selalu kena. Aturan berakhir begitu pemain kembali masuk.
+- Titik netral (2.1) paling jauh 1,0 S dari tengah arena, supaya slip 0,6 S ke kedua sisi selalu muat.
+- Kalibrasi hanya diterima kalau hidung paling jauh 0,15 lebar gambar dari tengah dan lebar bahu paling besar 0,25 lebar gambar.
+
+Jadi ruang menghindar ke samping jelas: kurang dari 0,6 S belum menghindar, 0,6 S sampai tali arena berhasil, lewat tali keluar arena.
+
 ## 3. Bertahan
 
 ### 3.1 Posisi kepala
