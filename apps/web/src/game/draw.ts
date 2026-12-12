@@ -70,6 +70,8 @@ export function drawTarget(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(KIND_LABEL[t.kind], p.ix * W, p.iy * W);
+  ctx.font = `600 ${Math.max(14, Math.round(r * 0.24))}px Inter, system-ui, sans-serif`;
+  ctx.fillText('Pukul!', p.ix * W, p.iy * W + r * 0.5);
   ctx.restore();
 }
 
@@ -101,6 +103,6 @@ export function drawIncoming(
   ctx.font = `${size}px Anton, Impact, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'bottom';
-  ctx.fillText(KIND_LABEL[kind], x, Math.max(size + 8, y - full - 8));
+  ctx.fillText(`${KIND_LABEL[kind]} MUSUH`, x, Math.max(size + 8, y - full - 8), full * 1.5);
   ctx.restore();
 }

@@ -1,6 +1,6 @@
 import {
   RULES, blocksLeft, createPlayerFeed, guardHands,
-  type BodyView, type Calibration, type GuardState, type PlayerFeed, type PoseFrame, type PunchEvent, type Side,
+  type BodyView, type Calibration, type GuardState, type PlayerFeed, type PoseFrame, type PunchEvent, type PunchKind, type Side,
 } from '@jotos/shared';
 import { cameraErrorMessage } from '../camera/camera';
 import { createCameraSource } from '../camera/camera-source';
@@ -10,27 +10,35 @@ import { createCalibrationFlow, type CalibStatus } from '../game/calibration-flo
 import { createDebugPanel } from '../game/debug-panel';
 import { debugMetrics } from '../game/debug-metrics';
 import { KIND_COLOR, KIND_LABEL, drawGuide, drawIncoming, drawTarget, fitCanvas } from '../game/draw';
-import { guideHtml } from '../game/guide';
+import { exampleSvg } from '../game/figures';
+import { LEGEND, guideHtml } from '../game/guide';
+import { GUARD_HOLD_MS, INCOMING_MS, LESSON, Lesson, type LessonEvent } from '../game/lesson';
 import { Practice, type CueFrom, type PracticeEvent, type PracticeStats } from '../game/practice-engine';
 import { punchReason, punchTitle, stance } from '../game/readout';
 import { drawGrid, drawSkeleton } from '../game/skeleton';
 
-type Phase = 'loading' | 'calib' | 'countdown' | 'session' | 'result' | 'error';
+type Phase = 'loading' | 'calib' | 'lesson' | 'countdown' | 'session' | 'result' | 'error';
 
 const COUNTDOWN_MS = 3000;
 const PUNCH_GLOW_MS = 350;
 const GUARD_LOW = 30;
 const LOG_SIZE = 3;
-const GUIDE_KEY = 'jotos.panduan';
+const LESSON_KEY = 'jotos.dasar';
 const VIEW_KEY = 'jotos.tampilan';
 const VIEWS = [
   { label: 'Kamera + rangka', video: true },
   { label: 'Rangka saja', video: false },
 ] as const;
 const CUE_TEXT: Record<CueFrom, string> = {
-  kiri: 'HINDARI! Dari kiri',
-  kanan: 'HINDARI! Dari kanan',
-  atas: 'HINDARI! Dari atas',
+  kiri: 'HINDARI! Geser ke kanan',
+  kanan: 'HINDARI! Geser ke kiri',
+  atas: 'HINDARI! Merunduk',
+};
+// Kalimat di bilah atas video: siapa yang sedang memukul dan apa yang harus dilakukan.
+const MY_TURN: Record<PunchKind, string> = {
+  straight: 'Giliranmu: jab. Luruskan tangan ke lingkaran.',
+  hook: 'Giliranmu: hook. Ayun dari samping ke lingkaran.',
+  uppercut: 'Giliranmu: uppercut. Ayun dari bawah ke lingkaran.',
 };
 
 const fmt = (x: number, digits = 0) => x.toLocaleString('id-ID', { maximumFractionDigits: digits });
@@ -44,14 +52,17 @@ export function mountPractice(root: HTMLElement): () => void {
     <main class="practice">
       <header class="practice-hud">
         <a class="btn" href="/" data-link>Keluar</a>
-        <div class="hud-item"><span>Waktu</span><strong class="num" id="timer">60</strong></div>
-        <div class="hud-item"><span>Skor</span><strong class="num" id="score">0</strong></div>
+        <div class="hud-item" data-for="session"><span>Waktu</span><strong class="num" id="timer">60</strong></div>
+        <div class="hud-item" data-for="session"><span>Skor</span><strong class="num" id="score">0</strong></div>
         <div class="hud-actions">
+          <button class="btn" type="button" id="mode"></button>
           <button class="btn" type="button" id="view"></button>
           <button class="btn" type="button" id="guide-open" disabled>Gerakan</button>
         </div>
       </header>
       <div class="practice-body">
+      <div class="stage-col">
+      <p class="turn" id="turn"></p>
       <div class="stage" id="stage">
         <video id="video" playsinline muted></video>
         <canvas id="overlay"></canvas>
@@ -65,8 +76,19 @@ export function mountPractice(root: HTMLElement): () => void {
         <p class="flash" id="flash" aria-hidden="true"></p>
         <div class="calib-bar" id="calib-bar"><span></span></div>
       </div>
-      <aside class="readout" aria-label="Yang terdeteksi">
-        <h2>Terdeteksi</h2>
+      </div>
+      <aside class="lesson" data-for="lesson" aria-label="Pelajaran dasar">
+        <p class="lesson-no" id="lesson-no"></p>
+        <h2 id="lesson-title"></h2>
+        <svg viewBox="0 0 120 110" id="lesson-fig" role="img"></svg>
+        <div>
+          <ol id="lesson-how"></ol>
+          <p class="lesson-count" id="lesson-count"></p>
+          <button class="btn" type="button" id="lesson-skip">Lewati</button>
+        </div>
+      </aside>
+      <aside class="readout" data-for="session" aria-label="Pukulanmu yang terdeteksi">
+        <h2>Pukulanmu</h2>
         <ol id="punch-log"><li class="empty">Pukulanmu akan muncul di sini.</li></ol>
         <table>
           <tr><td></td><th>Kiri</th><th>Kanan</th></tr>
@@ -110,6 +132,15 @@ export function mountPractice(root: HTMLElement): () => void {
   let lastCalib: CalibStatus | null = null;
   let glow: { side: Side; color: string; until: number } | null = null;
 
+  // Pemain yang belum pernah menyelesaikan pelajaran dasar langsung diarahkan ke sana.
+  let learning = q.has('dasar') || (!demo && !localStorage.getItem(LESSON_KEY));
+  let lesson: Lesson | null = null;
+  let shownLesson = '';
+  const turn = $('#turn');
+  const modeBtn = $<HTMLButtonElement>('#mode');
+  const skipBtn = $<HTMLButtonElement>('#lesson-skip');
+  const lessonFig = $('#lesson-fig');
+
   const guide = $<HTMLDialogElement>('#guide');
   const guideOpen = $<HTMLButtonElement>('#guide-open');
   const viewBtn = $<HTMLButtonElement>('#view');
@@ -141,7 +172,6 @@ export function mountPractice(root: HTMLElement): () => void {
   $('#guide-close').addEventListener('click', () => guide.close());
   guideOpen.addEventListener('click', () => guide.showModal());
   guide.addEventListener('close', () => {
-    localStorage.setItem(GUIDE_KEY, '1');
     if (phase !== 'calib') return;
     // Kalibrasi diulang dari awal: hitungan 3 detik tidak boleh ikut jalan selama panduan terbuka.
     calibFlow = createCalibrationFlow();
@@ -152,6 +182,115 @@ export function mountPractice(root: HTMLElement): () => void {
   const setText = (el: HTMLElement, text: string) => {
     if (el.textContent !== text) el.textContent = text;
   };
+
+  function setTurn(text: string, cls: 'mine' | 'enemy' | 'idle'): void {
+    setText(turn, text);
+    turn.className = `turn ${cls}`;
+  }
+
+  function showMode(): void {
+    for (const el of root.querySelectorAll<HTMLElement>('[data-for]')) {
+      el.hidden = (el.dataset.for === 'lesson') !== learning;
+    }
+    modeBtn.textContent = learning ? 'Latihan 60 detik' : 'Belajar dasar';
+    if (learning) showLesson(new Lesson(0));
+  }
+
+  modeBtn.addEventListener('click', () => {
+    learning = !learning;
+    if (learning) localStorage.removeItem(LESSON_KEY);
+    else localStorage.setItem(LESSON_KEY, '1');
+    showMode();
+    if (feed) begin(performance.now());
+  });
+  skipBtn.addEventListener('click', () => {
+    if (lesson && phase === 'lesson') for (const e of lesson.skip(performance.now())) handleLesson(e);
+  });
+
+  function begin(t: number): void {
+    if (learning) beginLesson(t);
+    else beginCountdown(t);
+  }
+
+  function beginLesson(t: number): void {
+    phase = 'lesson';
+    practice = null;
+    lesson = new Lesson(t);
+    guideOpen.disabled = true;
+    skipBtn.disabled = false;
+    calibBar.hidden = true;
+    result.hidden = true;
+    say('');
+  }
+
+  function showLesson(l: Lesson): void {
+    const s = l.step;
+    if (shownLesson !== s.id) {
+      shownLesson = s.id;
+      $('#lesson-no').textContent = `Langkah ${l.index + 1} dari ${LESSON.length}`;
+      $('#lesson-title').textContent = s.title;
+      $('#lesson-how').innerHTML = s.how.map((x) => `<li>${x}</li>`).join('');
+      lessonFig.setAttribute('aria-label', `Contoh gerakan ${s.title}`);
+    }
+    setText($('#lesson-count'), s.id === 'guard'
+      ? `Ditahan ${fmt(Math.min(l.holdMs, GUARD_HOLD_MS) / 1000, 1)} dari ${fmt(GUARD_HOLD_MS / 1000)} detik`
+      : `Berhasil ${l.done} dari ${s.count}`);
+    lessonFig.innerHTML = exampleSvg(s.id, performance.now());
+  }
+
+  function stepLesson(t: number, f: PoseFrame | null): void {
+    const l = lesson!;
+    const punches = accept(f);
+    const m = lastFrame && lastView && calib ? debugMetrics(lastFrame, calib) : null;
+    for (const e of l.update(t, punches, lastView, m ? Math.max(m.extL, m.extR) : 0)) handleLesson(e);
+    if (l.finished) return;
+    showLesson(l);
+    setTurn(`${l.step.who}: ${l.step.title.toLowerCase()}`, l.step.id === 'block' ? 'enemy' : 'mine');
+    if (l.incomingAt !== null && lastFrame && calib) {
+      drawIncoming(ctx, lastFrame, calib, 'straight', 1 - (l.incomingAt - t) / INCOMING_MS);
+    }
+  }
+
+  function handleLesson(e: LessonEvent): void {
+    switch (e.type) {
+      case 'good':
+        say('');
+        showFlash(e.count > 1 ? `BAGUS! ${e.done}/${e.count}` : 'BAGUS!', 'ok');
+        break;
+      case 'hint':
+        say(e.text);
+        break;
+      case 'stepDone':
+        say(`${e.step.title} selesai.`);
+        break;
+      case 'step':
+        say('');
+        break;
+      case 'finished':
+        showLessonDone();
+        break;
+    }
+  }
+
+  function showLessonDone(): void {
+    phase = 'result';
+    localStorage.setItem(LESSON_KEY, '1');
+    guideOpen.disabled = false;
+    skipBtn.disabled = true;
+    say('');
+    setTurn('Pelajaran dasar selesai', 'idle');
+    result.hidden = false;
+    result.innerHTML = `
+      <h2>Dasarnya selesai</h2>
+      <p>Di latihan 60 detik, lihat warnanya:</p>
+      ${LEGEND}
+      <div class="result-actions">
+        <button class="btn btn-primary" type="button" id="go">Latihan 60 detik</button>
+        <button class="btn" type="button" id="again">Ulangi dasar</button>
+      </div>`;
+    result.querySelector('#go')!.addEventListener('click', () => modeBtn.click());
+    result.querySelector('#again')!.addEventListener('click', () => beginLesson(performance.now()));
+  }
 
   function showGuard(g: GuardState | null, t: number): void {
     const until = g?.brokenUntil ?? null;
@@ -229,7 +368,6 @@ export function mountPractice(root: HTMLElement): () => void {
       }
       source = s;
       guideOpen.disabled = false;
-      if (!localStorage.getItem(GUIDE_KEY)) guide.showModal();
       phase = 'calib';
       raf = requestAnimationFrame(loop);
     } catch (e) {
@@ -255,13 +393,14 @@ export function mountPractice(root: HTMLElement): () => void {
       if (video.hidden) drawGrid(ctx);
 
       if (phase === 'calib') stepCalib(t, f);
+      else if (phase === 'lesson') stepLesson(t, f);
       else if (phase === 'countdown') stepCountdown(t, f);
       else if (phase === 'session') stepSession(t, f);
       // Paling akhir, supaya target dan cincin serangan tidak menutupi penanda badan.
       drawBody(t);
 
       if (lastFrame && calib) showReadout(lastFrame, calib);
-      showGuard(practice?.guard ?? null, t);
+      showGuard(practice?.guard ?? (phase === 'lesson' ? lesson!.guard : null), t);
     } catch (e) {
       console.error(e);
       cancelAnimationFrame(raf);
@@ -286,17 +425,20 @@ export function mountPractice(root: HTMLElement): () => void {
     if (!s) return;
     say(s.message);
     calibFill.style.transform = `scaleX(${s.progress})`;
+    setTurn('Persiapan: ikuti tulisan di bawah video', 'idle');
     drawGuide(ctx, s.step !== 'need-body' && s.step !== 'too-far');
     if (f && s.step === 'done' && s.calib) {
       calib = s.calib;
       feed = createPlayerFeed(calib);
       calib = feed.calib;
-      beginCountdown(t);
+      begin(t);
     }
   }
 
   function beginCountdown(t: number): void {
     phase = 'countdown';
+    lesson = null;
+    setTurn('Merah = musuh memukul. Warna lain = kamu memukul.', 'idle');
     practice = null;
     guideOpen.disabled = true;
     countdownEnds = t + COUNTDOWN_MS;
@@ -343,6 +485,11 @@ export function mountPractice(root: HTMLElement): () => void {
       drawIncoming(ctx, lastFrame, calib, next.kind, 1 - (next.at - t) / RULES.practice.comboGapMs);
       say(`TAHAN! ${p.combo.punches.length - p.combo.next} pukulan lagi`, 'cue cue-tahan');
     }
+    if (phase !== 'session') return;
+    if (p.cue) setTurn('Musuh memukul. Hindari dengan kepala!', 'enemy');
+    else if (p.combo) setTurn(p.guard.brokenUntil !== null ? 'Guard pecah. Geser kepala atau merunduk!' : 'Musuh memukul. Angkat guard!', 'enemy');
+    else if (p.target) setTurn(MY_TURN[p.target.kind], 'mine');
+    else setTurn('Siap. Tangan di depan dagu.', 'idle');
   }
 
   function handle(e: PracticeEvent): void {
@@ -358,7 +505,7 @@ export function mountPractice(root: HTMLElement): () => void {
         showFlash(e.ok ? `+${e.points} LOLOS` : `${e.points} KENA`, e.ok ? 'ok' : 'warn');
         break;
       case 'incoming': {
-        const name = KIND_LABEL[e.kind];
+        const name = `${KIND_LABEL[e.kind]} MUSUH`;
         if (e.result === 'blocked') showFlash(`${name} DITAHAN +${e.points}`, 'ok');
         else if (e.result === 'miss') showFlash(`${name} LOLOS +${e.points}`, 'ok');
         else showFlash(`KENA ${name} ${e.points}`, 'warn');
@@ -385,6 +532,7 @@ export function mountPractice(root: HTMLElement): () => void {
     phase = 'result';
     guideOpen.disabled = false;
     say('');
+    setTurn('Latihan selesai', 'idle');
     result.hidden = false;
     result.innerHTML = `
       <h2>Hasil latihan</h2>
@@ -402,11 +550,14 @@ export function mountPractice(root: HTMLElement): () => void {
       </table>
       <div class="result-actions">
         <button class="btn btn-primary" type="button" id="again">Ulangi</button>
+        <button class="btn" type="button" id="learn">Belajar dasar</button>
         <a class="btn" href="/" data-link>Beranda</a>
       </div>`;
+    result.querySelector('#learn')!.addEventListener('click', () => modeBtn.click());
     result.querySelector('#again')!.addEventListener('click', () => beginCountdown(performance.now()));
   }
 
+  showMode();
   void start();
 
   return () => {

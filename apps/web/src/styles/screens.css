@@ -58,8 +58,8 @@
   position: relative;
   container-type: inline-size;
   width: 100%;
-  max-width: calc((100vh - 120px) * var(--stage-ar, 1.7778));
-  max-height: calc(100vh - 120px);
+  max-width: calc((100vh - 172px) * var(--stage-ar, 1.7778));
+  max-height: calc(100vh - 172px);
   aspect-ratio: 16 / 9;
   margin: 0 auto;
   background: #000;
@@ -78,6 +78,114 @@
 .stage video {
   object-fit: fill;
   transform: scaleX(-1);
+}
+
+[data-for][hidden] {
+  display: none;
+}
+
+.turn {
+  margin: 0 0 8px;
+  min-height: 44px;
+  padding: 8px 16px;
+  text-align: center;
+  font-size: var(--fs-20);
+  font-weight: 600;
+  background: var(--surface);
+  border-radius: 4px;
+}
+
+.turn.mine {
+  color: var(--bg);
+  background: var(--canvas);
+}
+
+.turn.enemy {
+  color: #fff;
+  background: var(--red);
+}
+
+.lesson {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  background: var(--surface);
+  border-radius: 4px;
+}
+
+.lesson h2 {
+  font-size: var(--fs-40);
+}
+
+.lesson p {
+  margin: 0;
+}
+
+.lesson-no {
+  color: var(--muted);
+}
+
+.lesson svg {
+  width: 100%;
+  max-height: 200px;
+  background: #000;
+  border-radius: 4px;
+}
+
+.lesson ol {
+  margin: 0 0 12px;
+  padding-left: 24px;
+  font-size: var(--fs-20);
+  line-height: 1.35;
+}
+
+.lesson .lesson-count {
+  margin-bottom: 12px;
+  font-size: var(--fs-20);
+  font-weight: 600;
+  color: var(--ok);
+}
+
+.legend {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+  font-size: var(--fs-16);
+}
+
+.legend li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+
+.legend p {
+  margin: 0;
+}
+
+.dot {
+  width: 24px;
+  height: 24px;
+  border: 4px solid var(--hit);
+  border-radius: 50%;
+}
+
+.dot.mine {
+  border-color: var(--hit) var(--gold) var(--blue);
+}
+
+.dot.enemy {
+  border-color: var(--red);
+}
+
+.dot.cue {
+  border: 0;
+  border-radius: 4px;
+  background: var(--warn);
 }
 
 .stage-msg {
@@ -487,6 +595,15 @@
 
   .readout ol {
     min-height: 0;
+  }
+
+  .lesson {
+    grid-template-columns: 200px minmax(0, 1fr);
+  }
+
+  .lesson-no,
+  .lesson h2 {
+    grid-column: 1 / -1;
   }
 }
 
