@@ -18,7 +18,8 @@ export interface PunchDetector {
 }
 
 // x dan y: posisi pergelangan terhadap tengah bahu dalam S, y positif = naik.
-interface Sample { t: number; ext: number; x: number; y: number }
+// sx dan sy: pergelangan terhadap bahunya sendiri, sx positif = menjauhi badan. ey: tinggi siku terhadap bahu.
+interface Sample { t: number; ext: number; x: number; y: number; sx: number; sy: number; ey: number }
 interface HandState {
   history: Sample[];
   armed: boolean;
@@ -46,6 +47,8 @@ export function createPunchDetector(c: Calibration): PunchDetector {
     right: newHand(),
   };
 
+  let lastPunch: PunchEvent | null = null;
+
   function detectStraight(h: HandState, ext: number, angle: number, t: number): Detected | null {
     if (ext < P.straightExt || angle < P.straightMinAngle) return null;
     let low: Sample | null = null;
@@ -56,6 +59,25 @@ export function createPunchDetector(c: Calibration): PunchDetector {
     if (!low || low.ext > P.straightStartExt || ext - low.ext < P.straightMinGain) return null;
     const speed = (ext - low.ext) / ((t - low.t) / 1000);
     return { kind: 'straight', power: clampPower(speed / P.straightRefSpeed) };
+  }
+
+  // Jab ke arah lensa. Kamera tidak bisa mengukur lengan yang menjulur ke arahnya, tetapi siku terlihat
+  // naik ke dekat bahu sementara kepalan tetap di sisi badannya sendiri.
+  function detectFront(h: HandState, now: Sample): Detected | null {
+    if (now.ey < P.frontMinElbowY || now.sy < P.frontMinWristY || now.sx < P.frontMinWristX) return null;
+    if (now.ext < P.frontMinExt) return null;
+    const past = h.history.filter((s) => s.t < now.t && now.t - s.t <= P.straightWindowMs);
+    let low: Sample | null = null;
+    for (const s of past) if (!low || s.ey < low.ey) low = s;
+    if (!low || now.ey - low.ey < P.frontMinElbowRise || low.sy < P.frontStartMinWristY) return null;
+    if (past.some((s) => Math.abs(now.sx - s.sx) > P.frontMaxSideMove)) return null;
+    // Hook melewati posisi ini dengan cepat; jab berhenti sebentar di sini.
+    // Di bawah 15 fps tidak ada frame sedekat itu, jadi frame terakhir yang dipakai.
+    const near = past.filter((s) => now.t - s.t <= P.frontSettleMs);
+    const recent = near.length > 0 ? near : past.slice(-1);
+    if (recent.some((s) => Math.abs(now.sx - s.sx) > P.frontSettleMove)) return null;
+    const speed = (now.ey - low.ey) / ((now.t - low.t) / 1000);
+    return { kind: 'straight', power: clampPower(speed / P.frontRefSpeed) };
   }
 
   function detectCurve(
@@ -104,7 +126,17 @@ export function createPunchDetector(c: Calibration): PunchDetector {
     const midY = (f.j.lShoulder.iy + f.j.rShoulder.iy) / 2;
     const scale = Math.max(c.shoulderImg, dist2(f.j.lShoulder, f.j.rShoulder));
     const ext = dist3(wrist, f.j[a.shoulder]) / c.armLength;
-    const now: Sample = { t: f.t, ext, x: (wrist.ix - midX) / scale, y: -(wrist.iy - midY) / scale };
+    const shoulder = f.j[a.shoulder];
+    const out = side === 'right' ? 1 : -1;
+    const now: Sample = {
+      t: f.t,
+      ext,
+      x: (wrist.ix - midX) / scale,
+      y: -(wrist.iy - midY) / scale,
+      sx: (out * (wrist.ix - shoulder.ix)) / scale,
+      sy: -(wrist.iy - shoulder.iy) / scale,
+      ey: -(f.j[a.elbow].iy - shoulder.iy) / scale,
+    };
 
     h.history.push(now);
     h.history = h.history.filter((s) => f.t - s.t <= P.historyMs);
@@ -132,7 +164,7 @@ export function createPunchDetector(c: Calibration): PunchDetector {
     const ext = now.ext;
 
     if (!h.armed) {
-      if (f.t - h.lastFire >= P.rearmMs && ext <= P.rearmExt) {
+      if (f.t - h.lastFire >= P.rearmMs && (ext <= P.rearmExt || now.ey <= P.rearmElbowY)) {
         h.armed = true;
         h.armedAt = f.t;
       }
@@ -141,10 +173,11 @@ export function createPunchDetector(c: Calibration): PunchDetector {
 
     const angle = elbowAngle(f, side);
     const a = ARM[side];
-    // Lengan lurus yang menggantung ke bawah bukan pukulan.
+    // Lengan lurus yang menggantung ke bawah atau mengarah ke belakang badan bukan pukulan.
     const drop = f.j[a.shoulder].wy - f.j[a.wrist].wy;
     const hanging = drop > P.straightMaxDrop * dist3(f.j[a.wrist], f.j[a.shoulder]);
-    const hit = (hanging ? null : detectStraight(h, ext, angle, f.t)) ?? detectCurve(side, h, now, angle, f.t);
+    const behind = f.j[a.wrist].wz - f.j[a.shoulder].wz < -P.straightMaxBehind;
+    const hit = (hanging || behind ? null : detectStraight(h, ext, angle, f.t)) ?? detectFront(h, now) ?? detectCurve(side, h, now, angle, f.t);
     if (!hit) return null;
 
     h.armed = false;
@@ -155,12 +188,16 @@ export function createPunchDetector(c: Calibration): PunchDetector {
 
   return {
     update(f) {
-      const out: PunchEvent[] = [];
-      for (const side of ['left', 'right'] as const) {
-        const e = step(side, f);
-        if (e) out.push(e);
-      }
-      return out;
+      // Badan yang memutar ikut menggerakkan tangan satunya, jadi dua tangan yang terbaca hampir
+      // bersamaan dihitung satu: yang lebih dulu, atau yang lebih kuat kalau di frame yang sama.
+      const before = lastPunch;
+      const found = (['left', 'right'] as const)
+        .map((side) => step(side, f))
+        .filter((e): e is PunchEvent => e !== null && (before?.hand === e.hand || e.t - (before?.t ?? -Infinity) >= P.otherHandMs));
+      const best = found.reduce<PunchEvent | null>((a, b) => (a && a.power >= b.power ? a : b), null);
+      if (!best) return [];
+      lastPunch = best;
+      return [best];
     },
   };
 }

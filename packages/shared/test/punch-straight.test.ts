@@ -104,3 +104,43 @@ describe('pukulan lurus', () => {
     expect(run([neutral(0), f]).flat()).toEqual([]);
   });
 });
+
+describe('jab ke arah lensa (angka dari rekaman kamera asli)', () => {
+  const S = 0.2;
+  // Posisi siku dan pergelangan kanan terhadap bahu kanan dalam S; sudut siku dunia 90 derajat.
+  const arm = (t: number, ex: number, ey: number, wx: number, wy: number): PoseFrame => {
+    const f = neutral(t);
+    const sh = f.j.rShoulder;
+    setJ(f, 'rElbow', { ix: sh.ix + ex * S, iy: sh.iy - ey * S, wx: 0.2, wy: 0.3, wz: 0.12 });
+    setJ(f, 'rWrist', { ix: sh.ix + wx * S, iy: sh.iy - wy * S, wx: 0.2, wy: 0.5, wz: 0.44 });
+    return f;
+  };
+  const kinds = (frames: PoseFrame[]) => run(frames).flat().map((p) => p.kind);
+
+  it('siku naik ke bahu dan kepalan tetap di sisinya: lurus, walau lengan terukur 73%', () => {
+    expect(kinds([
+      arm(0, 0.5, -0.89, -0.13, -0.27), arm(100, 0.46, -0.6, -0.2, 0.1),
+      arm(150, 0.3, -0.35, -0.15, 0.33), arm(200, 0.22, -0.35, -0.05, 0.31),
+    ])).toEqual(['straight']);
+  });
+
+  it('diam di guard dengan siku di bawah: tidak ada pukulan', () => {
+    expect(kinds([arm(0, 0.4, -0.9, -0.1, 0.1), arm(100, 0.4, -0.75, -0.1, 0.15), arm(200, 0.4, -0.9, -0.1, 0.1)])).toEqual([]);
+  });
+
+  it('kepalan menyeberang ke sisi lain: bukan lurus', () => {
+    expect(kinds([
+      arm(0, 0.5, -0.8, 0.4, -0.5), arm(100, 0.3, -0.4, -0.2, 0), arm(200, 0, -0.3, -0.9, 0.3),
+    ])).not.toContain('straight');
+  });
+
+  it('tangan satunya yang ikut bergerak di frame yang sama tidak dihitung', () => {
+    const both = (t: number, wz: number, up: boolean) => {
+      const f = rightAt(t, wz, up);
+      setJ(f, 'lWrist', { wx: -0.2, wy: 0.5, wz, ix: 0.4, iy: 0.38 });
+      if (up) setJ(f, 'lElbow', { wx: -0.2, wy: 0.5, wz: 0.3 });
+      return f;
+    };
+    expect(run([neutral(0), both(100, 0.6, true)]).flat()).toHaveLength(1);
+  });
+});
