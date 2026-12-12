@@ -24,6 +24,6 @@ describe('penjelasan pukulan', () => {
     const m = { extL: 0.3, extR: 0.943, angleL: 60, angleR: 171.6, guard: false, headX: 0, headY: 0 };
     const p = { kind: 'straight', hand: 'right', power: 0.8 } as const;
     expect(punchTitle(p)).toBe('JAB KANAN');
-    expect(punchReason(p, m)).toBe('Lengan lurus 94%, siku 172°. Tenaga 80%.');
+    expect(punchReason(p, m)).toBe('Kepalan maju ke kamera, lengan lurus 94%. Tenaga 80%.');
   });
 });

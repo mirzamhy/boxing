@@ -72,13 +72,11 @@ export type PracticeEvent =
 export const KINDS: readonly PunchKind[] = ['straight', 'hook', 'uppercut'];
 
 export const SLOTS: Record<PunchKind, readonly Slot[]> = {
+  // Hanya kepala: jab rendah ke arah lensa tidak bisa dibedakan dari guard.
   straight: [
     { zone: 'head', lane: 'kiri' },
     { zone: 'head', lane: 'tengah' },
     { zone: 'head', lane: 'kanan' },
-    { zone: 'body', lane: 'kiri' },
-    { zone: 'body', lane: 'tengah' },
-    { zone: 'body', lane: 'kanan' },
   ],
   hook: [
     { zone: 'head', lane: 'tengah' },
@@ -100,11 +98,12 @@ export function punchZone(aimY: number): Zone {
 }
 
 export function targetHit(
-  t: Pick<Target, 'kind' | 'zone' | 'x'>,
-  p: Pick<PunchEvent, 'kind' | 'aimX' | 'aimY'>,
+  t: Pick<Target, 'kind' | 'zone' | 'lane'>,
+  p: Pick<PunchEvent, 'kind' | 'hand' | 'aimY'>,
 ): boolean {
   if (p.kind !== t.kind || punchZone(p.aimY) !== t.zone) return false;
-  return t.kind !== 'straight' || Math.abs(p.aimX - t.x) <= P.targetRadius;
+  if (t.kind !== 'straight' || t.lane === 'tengah') return true;
+  return p.hand === (t.lane === 'kiri' ? 'left' : 'right');
 }
 
 export function speedBonus(reactionMs: number): number {

@@ -31,7 +31,7 @@ export function punchReason(p: Pick<PunchEvent, 'kind' | 'hand' | 'power'>, m: D
   const ext = Math.round((p.hand === 'left' ? m.extL : m.extR) * 100);
   const angle = Math.round(p.hand === 'left' ? m.angleL : m.angleR);
   const power = `Tenaga ${Math.round(p.power * 100)}%.`;
-  if (p.kind === 'straight') return `Lengan lurus ${ext}%, siku ${angle}°. ${power}`;
+  if (p.kind === 'straight') return `Kepalan maju ke kamera, lengan lurus ${ext}%. ${power}`;
   if (p.kind === 'hook') return `Tangan mengayun ke tengah, siku ${angle}°. ${power}`;
   return `Tangan naik dari bawah, siku ${angle}°. ${power}`;
 }

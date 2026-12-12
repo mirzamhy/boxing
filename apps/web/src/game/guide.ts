@@ -25,8 +25,8 @@ const CARDS: ReadonlyArray<{ fig: keyof typeof FIGURES; title: string; how: stri
   {
     fig: 'jab',
     title: 'Jab',
-    how: 'Luruskan tangan ke arah kamera, lalu tarik lagi ke dagu. Boleh tangan kiri atau kanan.',
-    detect: `Terbaca kalau lengan lurus minimal ${pct(C.straightExt)} dan siku minimal ${C.straightMinAngle}°.`,
+    how: 'Dorong kepalan lurus ke kamera sampai siku setinggi bahu, lalu tarik lagi ke dagu. Boleh tangan kiri atau kanan.',
+    detect: `Terbaca kalau siku naik minimal ${dec(C.frontMinElbowRise)} lebar bahu sampai dekat bahu dan kepalan tidak menyeberang, atau lengan lurus ${pct(C.straightExt)}.`,
     effect: punchEffect('straight'),
   },
   {

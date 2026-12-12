@@ -21,7 +21,7 @@ export const LESSON: readonly LessonStep[] = [
   },
   {
     id: 'jab', title: 'Jab', count: 3, who: 'Kamu yang memukul',
-    how: ['Mulai dari guard.', 'Luruskan satu tangan ke arah kamera.', 'Tarik lagi ke dagu.'],
+    how: ['Mulai dari guard.', 'Dorong satu kepalan lurus ke kamera sampai sikumu setinggi bahu.', 'Tarik lagi ke dagu.'],
   },
   {
     id: 'hook', title: 'Hook', count: 3, who: 'Kamu yang memukul',
@@ -52,18 +52,27 @@ export const LESSON: readonly LessonStep[] = [
 export const GUARD_HOLD_MS = 2000;
 export const PAUSE_MS = 1500;
 export const INCOMING_MS = 1800;
-export const STUCK_MS = 20_000;
+export const STUCK_MS = 10_000;
 const CENTER = 0.35; // S, kepala dianggap sudah kembali ke tengah
-const EXT_TRY = 0.75; // ext yang sudah kelihatan sebagai percobaan jab
-const EXT_BACK = 0.12;
 
 const WANT: Partial<Record<LessonId, PunchKind>> = { jab: 'straight', hook: 'hook', uppercut: 'uppercut' };
 
 const KIND_NAME: Record<PunchKind, string> = { straight: 'jab', hook: 'hook', uppercut: 'uppercut' };
 const FIX: Record<PunchKind, string> = {
-  straight: 'Luruskan tangan ke depan, ke arah kamera.',
+  straight: 'Dorong kepalan lurus ke kamera, jangan menyeberang ke samping.',
   hook: 'Ayun dari samping ke tengah dengan siku menekuk.',
   uppercut: 'Turunkan tangan dulu, lalu ayun ke atas.',
+};
+
+const STUCK_TIP: Record<LessonId, string> = {
+  guard: 'Belum pas. Naikkan kedua kepalan sampai lingkarannya hijau.',
+  jab: 'Belum terbaca. Mulai dengan siku di bawah, lalu dorong cepat sampai siku setinggi bahu.',
+  hook: 'Belum terbaca. Ayun lebih jauh, sampai kepalan melewati dagu.',
+  uppercut: 'Belum terbaca. Mulai dari dagu, turun ke perut, lalu naik cepat.',
+  slipLeft: 'Belum terbaca. Geser kepala lebih jauh ke kiri.',
+  slipRight: 'Belum terbaca. Geser kepala lebih jauh ke kanan.',
+  duck: 'Belum terbaca. Turunkan kepala lebih rendah.',
+  block: 'Angkat kedua kepalan sampai lingkarannya hijau.',
 };
 
 export type LessonEvent =
@@ -84,8 +93,6 @@ export class Lesson {
   private pauseUntil: number | null = null;
   private lastT: number;
   private centered = true;
-  private peakExt = 0;
-  private returning = false; // tangan sedang ditarik pulang, belum percobaan baru
   private progressAt: number;
 
   constructor(t: number) {
@@ -105,26 +112,25 @@ export class Lesson {
     return this.finished ? [] : this.next(t);
   }
 
-  // ext = lengan paling lurus di antara kedua tangan, untuk petunjuk jab yang kurang lurus.
-  update(t: number, punches: readonly PunchEvent[], view: BodyView | null, ext: number): LessonEvent[] {
+  update(t: number, punches: readonly PunchEvent[], view: BodyView | null): LessonEvent[] {
     if (this.finished) return [];
     const dt = t - this.lastT;
     this.lastT = t;
     tickGuard(this.guard, t, dt);
     if (this.pauseUntil !== null) return t >= this.pauseUntil ? this.next(t) : [];
 
-    const ev = this.judge(t, dt, punches, view, ext);
+    const ev = this.judge(t, dt, punches, view);
     if (ev.length > 0 || t - this.progressAt < STUCK_MS) return ev;
     this.progressAt = t;
     return [{
       type: 'hint',
       text: view
-        ? 'Belum terbaca. Coba lebih cepat dan lebih lebar, atau tekan Lewati.'
+        ? STUCK_TIP[this.step.id]
         : 'Badanmu tidak terlihat. Mundur sampai kepala dan pinggul masuk layar.',
     }];
   }
 
-  private judge(t: number, dt: number, punches: readonly PunchEvent[], view: BodyView | null, ext: number): LessonEvent[] {
+  private judge(t: number, dt: number, punches: readonly PunchEvent[], view: BodyView | null): LessonEvent[] {
     switch (this.step.id) {
       case 'guard':
         this.holdMs = view?.guard ? this.holdMs + dt : 0;
@@ -132,7 +138,7 @@ export class Lesson {
       case 'jab':
       case 'hook':
       case 'uppercut':
-        return this.punchStep(WANT[this.step.id]!, t, punches, ext);
+        return this.punchStep(WANT[this.step.id]!, t, punches);
       case 'slipLeft':
         return this.dodgeStep(t, view, (v) => v.head.x <= -RULES.practice.slipX, (v) => v.head.x >= RULES.practice.slipX && 'Itu ke kanan. Geser ke kiri.');
       case 'slipRight':
@@ -144,33 +150,14 @@ export class Lesson {
     }
   }
 
-  private punchStep(want: PunchKind, t: number, punches: readonly PunchEvent[], ext: number): LessonEvent[] {
+  private punchStep(want: PunchKind, t: number, punches: readonly PunchEvent[]): LessonEvent[] {
     const ev: LessonEvent[] = [];
     for (const p of punches) {
-      this.returning = true;
       if (p.kind === want) {
         ev.push(...this.good(t));
         if (this.pauseUntil !== null) return ev;
       } else {
         ev.push({ type: 'hint', text: `Itu terbaca ${KIND_NAME[p.kind]}. ${FIX[want]}` });
-      }
-    }
-    if (want !== 'straight' || punches.length > 0) return ev;
-
-    if (this.returning) {
-      this.returning = ext >= EXT_TRY;
-      this.peakExt = ext;
-      return ev;
-    }
-    this.peakExt = Math.max(this.peakExt, ext);
-    if (ext < this.peakExt - EXT_BACK) {
-      const peak = this.peakExt;
-      this.returning = true;
-      if (peak >= EXT_TRY && peak < RULES.punch.straightExt) {
-        ev.push({
-          type: 'hint',
-          text: `Hampir. Lenganmu baru lurus ${Math.round(peak * 100)}%, perlu ${Math.round(RULES.punch.straightExt * 100)}%.`,
-        });
       }
     }
     return ev;
@@ -223,8 +210,6 @@ export class Lesson {
     this.done = 0;
     this.holdMs = 0;
     this.centered = true;
-    this.returning = false;
-    this.peakExt = 0;
     if (this.index + 1 >= LESSON.length) {
       this.finished = true;
       return [{ type: 'finished' }];

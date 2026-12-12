@@ -36,7 +36,7 @@ const CUE_TEXT: Record<CueFrom, string> = {
 };
 // Kalimat di bilah atas video: siapa yang sedang memukul dan apa yang harus dilakukan.
 const MY_TURN: Record<PunchKind, string> = {
-  straight: 'Giliranmu: jab. Luruskan tangan ke lingkaran.',
+  straight: 'Giliranmu: jab. Dorong kepalan ke kamera.',
   hook: 'Giliranmu: hook. Ayun dari samping ke lingkaran.',
   uppercut: 'Giliranmu: uppercut. Ayun dari bawah ke lingkaran.',
 };
@@ -78,13 +78,12 @@ export function mountPractice(root: HTMLElement): () => void {
       </div>
       </div>
       <aside class="lesson" data-for="lesson" aria-label="Pelajaran dasar">
-        <p class="lesson-no" id="lesson-no"></p>
+        <div class="lesson-top"><p class="lesson-no" id="lesson-no"></p><button class="btn" type="button" id="lesson-skip">Lewati</button></div>
         <h2 id="lesson-title"></h2>
         <svg viewBox="0 0 120 110" id="lesson-fig" role="img"></svg>
         <div>
           <ol id="lesson-how"></ol>
           <p class="lesson-count" id="lesson-count"></p>
-          <button class="btn" type="button" id="lesson-skip">Lewati</button>
         </div>
       </aside>
       <aside class="readout" data-for="session" aria-label="Pukulanmu yang terdeteksi">
@@ -241,8 +240,7 @@ export function mountPractice(root: HTMLElement): () => void {
   function stepLesson(t: number, f: PoseFrame | null): void {
     const l = lesson!;
     const punches = accept(f);
-    const m = lastFrame && lastView && calib ? debugMetrics(lastFrame, calib) : null;
-    for (const e of l.update(t, punches, lastView, m ? Math.max(m.extL, m.extR) : 0)) handleLesson(e);
+    for (const e of l.update(t, punches, lastView)) handleLesson(e);
     if (l.finished) return;
     showLesson(l);
     setTurn(`${l.step.who}: ${l.step.title.toLowerCase()}`, l.step.id === 'block' ? 'enemy' : 'mine');
@@ -488,7 +486,9 @@ export function mountPractice(root: HTMLElement): () => void {
     if (phase !== 'session') return;
     if (p.cue) setTurn('Musuh memukul. Hindari dengan kepala!', 'enemy');
     else if (p.combo) setTurn(p.guard.brokenUntil !== null ? 'Guard pecah. Geser kepala atau merunduk!' : 'Musuh memukul. Angkat guard!', 'enemy');
-    else if (p.target) setTurn(MY_TURN[p.target.kind], 'mine');
+    else if (p.target) setTurn(p.target.kind === 'straight' && p.target.lane !== 'tengah'
+      ? `Giliranmu: jab tangan ${p.target.lane}. Dorong kepalan ke kamera.`
+      : MY_TURN[p.target.kind], 'mine');
     else setTurn('Siap. Tangan di depan dagu.', 'idle');
   }
 

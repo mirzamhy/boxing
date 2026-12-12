@@ -7,7 +7,7 @@ import {
 const rng0 = () => 0;
 const view = (x: number, y = 0): BodyView => ({ head: { x, y }, guard: false });
 const punch = (o: Partial<PunchEvent> = {}): PunchEvent => ({
-  hand: 'right', kind: 'straight', t: 0, power: 1, aimX: -0.5, aimY: 0.1, ...o,
+  hand: 'left', kind: 'straight', t: 0, power: 1, aimX: -0.5, aimY: 0.1, ...o,
 });
 const only = <T extends PracticeEvent['type']>(ev: PracticeEvent[], type: T) =>
   ev.filter((e): e is Extract<PracticeEvent, { type: T }> => e.type === type);
@@ -27,20 +27,20 @@ describe('fungsi bantu', () => {
     expect(speedBonus(1500)).toBe(0);
   });
 
-  it('target lurus butuh jenis, zona, dan lajur', () => {
-    const tg = { kind: 'straight', zone: 'head', x: -0.6 } as const;
-    expect(targetHit(tg, punch({ aimX: -0.5 }))).toBe(true);
-    expect(targetHit(tg, punch({ aimX: -1.0 }))).toBe(true);
-    expect(targetHit(tg, punch({ aimX: 0.2 }))).toBe(false);
+  it('target lurus butuh jenis, zona, dan tangan yang sesuai', () => {
+    const tg = { kind: 'straight', zone: 'head', lane: 'kiri' } as const;
+    expect(targetHit(tg, punch({ aimX: 0.4 }))).toBe(true);
+    expect(targetHit(tg, punch({ hand: 'right' }))).toBe(false);
+    expect(targetHit({ ...tg, lane: 'tengah' }, punch({ hand: 'right' }))).toBe(true);
     expect(targetHit(tg, punch({ aimY: -0.5 }))).toBe(false);
     expect(targetHit(tg, punch({ kind: 'hook' }))).toBe(false);
   });
 
   it('hook dan uppercut cukup jenis dan zona', () => {
-    expect(targetHit({ kind: 'hook', zone: 'head', x: 0 }, punch({ kind: 'hook', aimX: 1.0, aimY: 0 }))).toBe(true);
-    expect(targetHit({ kind: 'hook', zone: 'body', x: 0 }, punch({ kind: 'hook', aimX: -1.0, aimY: -0.5 }))).toBe(true);
-    expect(targetHit({ kind: 'hook', zone: 'head', x: 0 }, punch({ kind: 'hook', aimY: -0.5 }))).toBe(false);
-    expect(targetHit({ kind: 'uppercut', zone: 'head', x: 0 }, punch({ kind: 'uppercut', aimX: 0.9, aimY: 0.2 }))).toBe(true);
+    expect(targetHit({ kind: 'hook', zone: 'head', lane: 'tengah' }, punch({ kind: 'hook', aimX: 1.0, aimY: 0 }))).toBe(true);
+    expect(targetHit({ kind: 'hook', zone: 'body', lane: 'tengah' }, punch({ kind: 'hook', aimX: -1.0, aimY: -0.5 }))).toBe(true);
+    expect(targetHit({ kind: 'hook', zone: 'head', lane: 'tengah' }, punch({ kind: 'hook', aimY: -0.5 }))).toBe(false);
+    expect(targetHit({ kind: 'uppercut', zone: 'head', lane: 'tengah' }, punch({ kind: 'uppercut', aimX: 0.9, aimY: 0.2 }))).toBe(true);
   });
 
   it('menghindar per arah', () => {
@@ -84,7 +84,7 @@ describe('Practice: target', () => {
   it('pukulan yang salah tidak mengenai target', () => {
     const p = new Practice(0, rng0);
     p.update(300, [], null);
-    const ev = p.update(600, [punch({ t: 600, kind: 'hook' }), punch({ t: 600, aimX: 0.2 })], null);
+    const ev = p.update(600, [punch({ t: 600, kind: 'hook' }), punch({ t: 600, hand: 'right' })], null);
     expect(only(ev, 'hit')).toEqual([]);
     expect(p.score).toBe(0);
     expect(p.target?.id).toBe(1);

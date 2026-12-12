@@ -4,8 +4,9 @@ import { skeletonFromLandmarks, type SkeletonPoint } from '../game/skeleton';
 import { toPoseFrame } from './landmarks';
 
 const WASM_DIR = '/mediapipe/wasm';
+// Model "full" membaca siku dan tangan yang mengarah ke kamera lebih tepat daripada "lite".
 const MODEL_URL =
-  'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+  'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task';
 
 export interface PoseTracker {
   // null hanya kalau video belum punya ukuran; "tidak ada orang" jadi frame kosong.
