@@ -1,4 +1,5 @@
 import type { BodyView } from './body';
+import { blockPunch, freshGuard, guardedView, tickGuard, type GuardState } from './guard';
 import type { PunchEvent, PunchKind } from './punch';
 import { computeDamage, resolvePunch, roundScore, type Zone } from './resolve';
 import { RULES } from './rules';
@@ -11,6 +12,7 @@ export interface Down { since: number; guardSince: number | null }
 export interface PlayerState {
   hp: number;
   stamina: number;
+  guard: GuardState;
   knockdowns: number;
   score: number;
   down: Down | null;
@@ -27,6 +29,7 @@ export type Views = Record<PlayerId, BodyView | null>;
 export type MatchEvent =
   | { type: 'hit'; attacker: PlayerId; zone: Zone; kind: PunchKind; damage: number; counter: boolean; weak: boolean; t: number }
   | { type: 'blocked'; attacker: PlayerId; zone: Zone; kind: PunchKind; damage: number; t: number }
+  | { type: 'guardBreak'; player: PlayerId; t: number }
   | { type: 'miss'; attacker: PlayerId; kind: PunchKind; t: number }
   | { type: 'knockdown'; player: PlayerId; count: number; t: number }
   | { type: 'getup'; player: PlayerId; t: number }
@@ -43,6 +46,7 @@ function freshPlayer(): PlayerState {
   return {
     hp: M.hp,
     stamina: S.max,
+    guard: freshGuard(),
     knockdowns: 0,
     score: 0,
     down: null,
@@ -117,6 +121,7 @@ export class Match {
 
   private regen(now: number, dt: number): void {
     for (const p of Object.values(this.players)) {
+      tickGuard(p.guard, now, dt);
       const effective = Math.min(dt, now - p.lastPunchAt - S.regenDelayMs);
       if (effective > 0) p.stamina = Math.min(S.max, p.stamina + (S.regenPerSec * effective) / 1000);
     }
@@ -129,7 +134,7 @@ export class Match {
     const t = d.resolveAt;
     if (A.down || D.down) return;
 
-    const out = resolvePunch(d.punch, views[defId]);
+    const out = resolvePunch(d.punch, guardedView(views[defId], D.guard));
     if (out.result === 'miss') {
       A.lastMissAt = t;
       events.push({ type: 'miss', attacker: d.attacker, kind: d.punch.kind, t });
@@ -148,6 +153,8 @@ export class Match {
       D.stamina = Math.max(0, D.stamina - S.blockCost);
       A.stats.blocked++;
       events.push({ type: 'blocked', attacker: d.attacker, zone: out.zone, kind: d.punch.kind, damage, t });
+      const power = d.punch.power * (d.weak ? RULES.damage.weak : 1);
+      if (blockPunch(D.guard, d.punch.kind, power, t)) events.push({ type: 'guardBreak', player: defId, t });
     } else {
       A.stats.landed++;
       events.push({ type: 'hit', attacker: d.attacker, zone: out.zone, kind: d.punch.kind, damage, counter, weak: d.weak, t });
@@ -175,6 +182,7 @@ export class Match {
       if (p.down.guardSince !== null && now - p.down.guardSince >= M.getUpGuardMs) {
         p.hp = M.getUpHp;
         p.down = null;
+        p.guard = freshGuard();
         events.push({ type: 'getup', player: id, t: now });
       } else if (now - p.down.since >= M.countMs) {
         this.end(other(id), 'ko', now, events);
@@ -199,7 +207,10 @@ export class Match {
       this.round++;
       this.phase = 'round';
       this.phaseEndsAt = now + M.roundMs;
-      for (const p of Object.values(this.players)) p.stamina = S.max;
+      for (const p of Object.values(this.players)) {
+        p.stamina = S.max;
+        p.guard = freshGuard();
+      }
       events.push({ type: 'roundStart', round: this.round, t: now });
     }
   }

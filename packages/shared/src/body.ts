@@ -14,13 +14,19 @@ export function headOffset(f: PoseFrame, c: Calibration): { x: number; y: number
   };
 }
 
-export function isGuard(f: PoseFrame, c: Calibration): boolean {
+// Guard dinilai per tangan supaya layar bisa menunjukkan tangan mana yang turun.
+export function guardHands(f: PoseFrame, c: Calibration): Record<Side, boolean> {
   const shoulderY = (f.j.lShoulder.iy + f.j.rShoulder.iy) / 2;
-  return [f.j.lWrist, f.j.rWrist].every(
-    (w) =>
-      w.iy < shoulderY &&
-      dist2(w, f.j.nose) / c.shoulderImg <= RULES.defense.guardMaxNoseDist,
-  );
+  const up = (side: Side) => {
+    const w = f.j[ARM[side].wrist];
+    return w.iy < shoulderY && dist2(w, f.j.nose) / c.shoulderImg <= RULES.defense.guardMaxNoseDist;
+  };
+  return { left: up('left'), right: up('right') };
+}
+
+export function isGuard(f: PoseFrame, c: Calibration): boolean {
+  const g = guardHands(f, c);
+  return g.left && g.right;
 }
 
 export function bodyView(f: PoseFrame, c: Calibration): BodyView {

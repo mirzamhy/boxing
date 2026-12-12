@@ -85,6 +85,16 @@ describe('RULES sama dengan mekanik bagian 2, 10, 11', () => {
       dodgeOk: 15,
       dodgeFail: -10,
       slipX: 0.6,
+      comboAfterDodgeMs: 2500,
+      comboLeadMs: 1000,
+      comboGapMs: 450,
+      comboMin: 4,
+      comboMax: 6,
+      comboPower: 0.75,
+      comboAimY: 0.3,
+      blockOk: 3,
+      evadeOk: 5,
+      comboHit: -5,
     });
   });
 });

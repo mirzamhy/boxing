@@ -4,6 +4,7 @@ export * from './calibration';
 export * from './body';
 export * from './punch';
 export * from './resolve';
+export * from './guard';
 export * from './match';
 export * from './wire';
 export * from './feed';
