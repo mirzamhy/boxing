@@ -1,5 +1,5 @@
 import type { Calibration } from './calibration';
-import { ARM, dist3, elbowAngle, type JointSample, type PoseFrame, type Side } from './pose';
+import { ARM, dist2, dist3, elbowAngle, type PoseFrame, type Side } from './pose';
 import { RULES } from './rules';
 
 export type PunchKind = 'straight' | 'hook' | 'uppercut';
@@ -17,8 +17,16 @@ export interface PunchDetector {
   update(f: PoseFrame): PunchEvent[];
 }
 
+// x dan y: posisi pergelangan terhadap tengah bahu dalam S, y positif = naik.
 interface Sample { t: number; ext: number; x: number; y: number }
-interface HandState { history: Sample[]; armed: boolean; lastFire: number; armedAt: number }
+interface HandState {
+  history: Sample[];
+  armed: boolean;
+  lastFire: number;
+  armedAt: number;
+  readyAt: number; // terakhir kali tangan di dekat dagu
+  upFrom: number;  // uppercut hanya membaca riwayat sejak waktu ini
+}
 interface Detected { kind: PunchKind; power: number }
 
 const P = RULES.punch;
@@ -27,10 +35,15 @@ function clampPower(x: number): number {
   return Math.min(1, Math.max(P.minPower, x));
 }
 
+function newHand(): HandState {
+  return { history: [], armed: true, lastFire: -Infinity, armedAt: -Infinity, readyAt: NaN, upFrom: -Infinity };
+}
+
+// c dibaca ulang setiap frame, jadi pemanggil boleh memperbaruinya (lihat feed.ts).
 export function createPunchDetector(c: Calibration): PunchDetector {
   const hands: Record<Side, HandState> = {
-    left: { history: [], armed: true, lastFire: -Infinity, armedAt: -Infinity },
-    right: { history: [], armed: true, lastFire: -Infinity, armedAt: -Infinity },
+    left: newHand(),
+    right: newHand(),
   };
 
   function detectStraight(h: HandState, ext: number, angle: number, t: number): Detected | null {
@@ -40,43 +53,83 @@ export function createPunchDetector(c: Calibration): PunchDetector {
       if (s.t >= t || t - s.t > P.straightWindowMs) continue;
       if (!low || s.ext < low.ext) low = s;
     }
-    if (!low || low.ext > P.straightStartExt) return null;
+    if (!low || low.ext > P.straightStartExt || ext - low.ext < P.straightMinGain) return null;
     const speed = (ext - low.ext) / ((t - low.t) / 1000);
     return { kind: 'straight', power: clampPower(speed / P.straightRefSpeed) };
   }
 
   function detectCurve(
-    side: Side, h: HandState, wrist: JointSample, angle: number, t: number,
+    side: Side, h: HandState, now: Sample, angle: number, t: number,
   ): Detected | null {
     if (angle < P.curveMinAngle || angle > P.curveMaxAngle) return null;
+    const up = farthest(h, now, t, Math.max(h.armedAt, h.upFrom));
+    const canUppercut = t - h.readyAt <= P.readyForMs;
+    if (canUppercut && up && up.dy > P.uppercutRatio * Math.abs(up.dx)) return { kind: 'uppercut', power: up.power };
+
+    const any = farthest(h, now, t, h.armedAt);
+    if (!any || any.dy > P.uppercutRatio * Math.abs(any.dx) || -any.dy > Math.abs(any.dx)) return null;
+    const towardCenter = side === 'right' ? any.dx < 0 : any.dx > 0;
+    return towardCenter ? { kind: 'hook', power: any.power } : null;
+  }
+
+  // Perpindahan terjauh pergelangan terhadap bahu, atau null kalau kurang dari batas.
+  function farthest(h: HandState, now: Sample, t: number, from: number): { dx: number; dy: number; power: number } | null {
     let best: Sample | null = null;
     let bestD = 0;
-    let bestDx = 0;
-    let bestDy = 0;
     for (const s of h.history) {
-      if (s.t >= t || s.t < h.armedAt || t - s.t > P.curveWindowMs) continue;
-      const dx = (wrist.ix - s.x) / c.shoulderImg;
-      const dy = -(wrist.iy - s.y) / c.shoulderImg;
-      const d = Math.hypot(dx, dy);
-      if (d > bestD) { best = s; bestD = d; bestDx = dx; bestDy = dy; }
+      if (s.t >= t || s.t < from || t - s.t > P.curveWindowMs) continue;
+      const d = Math.hypot(now.x - s.x, now.y - s.y);
+      if (d > bestD) { best = s; bestD = d; }
     }
     if (!best || bestD < P.curveMinTravel) return null;
 
-    const power = clampPower(bestD / ((t - best.t) / 1000) / P.curveRefSpeed);
-    if (bestDy > Math.abs(bestDx)) return { kind: 'uppercut', power };
-    if (Math.abs(bestDx) < Math.abs(bestDy)) return null;
-    const towardCenter = side === 'right' ? bestDx < 0 : bestDx > 0;
-    return towardCenter ? { kind: 'hook', power } : null;
+    return {
+      dx: now.x - best.x,
+      dy: now.y - best.y,
+      power: clampPower(bestD / ((t - best.t) / 1000) / P.curveRefSpeed),
+    };
   }
 
   function step(side: Side, f: PoseFrame): PunchEvent | null {
     const h = hands[side];
     const a = ARM[side];
     const wrist = f.j[a.wrist];
-    const ext = dist3(wrist, f.j[a.shoulder]) / c.armLength;
+    if (Number.isNaN(h.readyAt)) h.readyAt = f.t;
+    // Tangan kabur atau tertutup: posisinya tebakan, jadi frame ini tidak dipakai untuk tangan itu.
+    if (wrist.v < P.minVisibility || f.j[a.elbow].v < P.minVisibility) return null;
 
-    h.history.push({ t: f.t, ext, x: wrist.ix, y: wrist.iy });
+    // Diukur terhadap bahu supaya maju atau merunduk tidak terbaca sebagai gerakan tangan.
+    // Saat pemain mendekat bahunya melebar di gambar, jadi pakai ukuran yang lebih besar.
+    const midX = (f.j.lShoulder.ix + f.j.rShoulder.ix) / 2;
+    const midY = (f.j.lShoulder.iy + f.j.rShoulder.iy) / 2;
+    const scale = Math.max(c.shoulderImg, dist2(f.j.lShoulder, f.j.rShoulder));
+    const ext = dist3(wrist, f.j[a.shoulder]) / c.armLength;
+    const now: Sample = { t: f.t, ext, x: (wrist.ix - midX) / scale, y: -(wrist.iy - midY) / scale };
+
+    h.history.push(now);
     h.history = h.history.filter((s) => f.t - s.t <= P.historyMs);
+
+    const hit = fire(side, h, f, now);
+    const near = now.y >= P.readyMinY && dist2(wrist, f.j.nose) / scale <= P.readyMaxNoseDist;
+    if (near && !hit) {
+      // Baru kembali ke dagu: gerakan naik yang membawanya ke sini bukan uppercut.
+      if (!(f.t - h.readyAt <= P.readyForMs)) h.upFrom = f.t;
+      h.readyAt = f.t;
+    }
+    if (!hit) return null;
+    h.readyAt = -Infinity;
+    return {
+      hand: side,
+      kind: hit.kind,
+      t: f.t,
+      power: hit.power,
+      aimX: (wrist.ix - midX) / c.shoulderImg,
+      aimY: -(wrist.iy - midY) / c.shoulderImg,
+    };
+  }
+
+  function fire(side: Side, h: HandState, f: PoseFrame, now: Sample): Detected | null {
+    const ext = now.ext;
 
     if (!h.armed) {
       if (f.t - h.lastFire >= P.rearmMs && ext <= P.rearmExt) {
@@ -87,23 +140,17 @@ export function createPunchDetector(c: Calibration): PunchDetector {
     }
 
     const angle = elbowAngle(f, side);
-    const hit = detectStraight(h, ext, angle, f.t) ?? detectCurve(side, h, wrist, angle, f.t);
+    const a = ARM[side];
+    // Lengan lurus yang menggantung ke bawah bukan pukulan.
+    const drop = f.j[a.shoulder].wy - f.j[a.wrist].wy;
+    const hanging = drop > P.straightMaxDrop * dist3(f.j[a.wrist], f.j[a.shoulder]);
+    const hit = (hanging ? null : detectStraight(h, ext, angle, f.t)) ?? detectCurve(side, h, now, angle, f.t);
     if (!hit) return null;
 
     h.armed = false;
     h.lastFire = f.t;
     h.history = [];
-
-    const midX = (f.j.lShoulder.ix + f.j.rShoulder.ix) / 2;
-    const midY = (f.j.lShoulder.iy + f.j.rShoulder.iy) / 2;
-    return {
-      hand: side,
-      kind: hit.kind,
-      t: f.t,
-      power: hit.power,
-      aimX: (wrist.ix - midX) / c.shoulderImg,
-      aimY: -(wrist.iy - midY) / c.shoulderImg,
-    };
+    return hit;
   }
 
   return {

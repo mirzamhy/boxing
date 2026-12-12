@@ -91,4 +91,16 @@ describe('pukulan lurus', () => {
     expect(out[1]![0]!.kind).toBe('straight');
     expect(out[1]![0]!.aimX).toBeCloseTo(-0.5, 6);
   });
+
+  it('guard yang terbaca ext 0,72 tetap bisa melepas pukulan lurus', () => {
+    const out = run([rightAt(0, 0.43), rightAt(50, 0.5), rightAt(100, 0.6, true)]);
+    expect(out[2]!.map((p) => p.kind)).toEqual(['straight']);
+  });
+
+  it('tangan diturunkan lurus ke bawah bukan pukulan', () => {
+    const f = neutral(100);
+    setJ(f, 'rElbow', { wx: 0.2, wy: 0.2, wz: 0 });
+    setJ(f, 'rWrist', { wx: 0.2, wy: -0.1, wz: 0, iy: 0.7 });
+    expect(run([neutral(0), f]).flat()).toEqual([]);
+  });
 });

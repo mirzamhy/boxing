@@ -113,3 +113,35 @@ describe('createPlayerFeed', () => {
     expect(feed.accept(f).punches).toEqual([]);
   });
 });
+
+describe('posisi netral mengikuti pemain (mekanik bagian 2.1)', () => {
+  const shifted = (t: number, dx: number) => {
+    const f = neutral(t);
+    for (const k of JOINTS) setJ(f, k, { ix: f.j[k].ix + dx });
+    return f;
+  };
+
+  it('pindah berdiri 1 S: awalnya slip, setelah 15 detik jadi netral baru', () => {
+    const feed = createPlayerFeed(c);
+    feed.accept(neutral(0));
+    expect(feed.accept(shifted(33, 0.2)).view!.head.x).toBeGreaterThan(0.9);
+    let r = feed.accept(shifted(66, 0.2));
+    for (let t = 99; t <= 15_000; t += 33) r = feed.accept(shifted(t, 0.2));
+    expect(Math.abs(r.view!.head.x)).toBeLessThan(0.1);
+  });
+
+  it('slip 0,8 S yang ditahan 1 detik tetap terbaca slip', () => {
+    const feed = createPlayerFeed(c);
+    feed.accept(neutral(0));
+    let r = feed.accept(shifted(33, 0.16));
+    for (let t = 66; t <= 1000; t += 33) r = feed.accept(shifted(t, 0.16));
+    expect(r.view!.head.x).toBeGreaterThan(RULES.practice.slipX);
+  });
+
+  it('kalibrasi asli tidak ikut berubah', () => {
+    const before = { ...c };
+    const feed = createPlayerFeed(c);
+    for (let t = 0; t <= 2000; t += 33) feed.accept(shifted(t, 0.2));
+    expect(c).toEqual(before);
+  });
+});

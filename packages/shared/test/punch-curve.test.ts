@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { calibrate } from '../src/calibration';
 import { createPunchDetector } from '../src/punch';
-import type { PoseFrame } from '../src/pose';
+import { JOINTS, type PoseFrame } from '../src/pose';
 import { neutral, setJ } from './helpers';
 
 const c = calibrate([neutral()]);
@@ -109,5 +109,44 @@ describe('hook kiri', () => {
     expect(out[0]!.hand).toBe('left');
     expect(out[0]!.kind).toBe('hook');
     expect(out[0]!.aimX).toBeCloseTo(0.1, 6);
+  });
+});
+
+describe('gerakan yang bukan pukulan di rekaman asli', () => {
+  // Siku 90 derajat, pergelangan di titik gambar yang diberikan.
+  const at = (t: number, ix: number, iy: number) => setJ(bentRight(neutral(t)), 'rWrist', { ix, iy });
+
+  it('tangan yang lama menggantung lalu naik ke guard bukan uppercut', () => {
+    const frames = [];
+    for (let t = 0; t <= 1200; t += 50) frames.push(at(t, 0.6, 0.7));
+    for (const [i, iy] of [0.6, 0.5, 0.42, 0.36, 0.32].entries()) frames.push(at(1250 + i * 50, 0.57, iy));
+    frames.push(at(1500, 0.57, 0.32));
+    expect(run(frames)).toEqual([]);
+  });
+
+  it('dari guard turun sebentar lalu naik: uppercut', () => {
+    const frames = [at(0, 0.57, 0.32), at(50, 0.57, 0.32), at(150, 0.58, 0.5), at(250, 0.58, 0.66), at(330, 0.57, 0.45), at(380, 0.57, 0.34)];
+    expect(run(frames).map((p) => p.kind)).toEqual(['uppercut']);
+  });
+
+  it('seluruh badan bergerak naik atau ke samping: tangan tidak memukul', () => {
+    const shifted = (t: number, dx: number, dy: number) => {
+      const f = at(t, 0.57, 0.36);
+      for (const k of JOINTS) setJ(f, k, { ix: f.j[k].ix + dx, iy: f.j[k].iy + dy });
+      return f;
+    };
+    expect(run([shifted(0, 0, 0.3), shifted(150, 0, 0)])).toEqual([]);
+    expect(run([shifted(0, 0.3, 0), shifted(150, 0, 0)])).toEqual([]);
+  });
+
+  it('pemain mendekat dua kali lebih besar: geseran 1,35 S lama tidak cukup lagi', () => {
+    const near = (t: number, wrist: number) =>
+      setJ(setJ(at(t, wrist, 0.34), 'lShoulder', { ix: 0.3 }), 'rShoulder', { ix: 0.7 });
+    expect(run([near(0, 0.75), near(100, 0.48)])).toEqual([]);
+  });
+
+  it('pergelangan tidak terlihat: posisinya tidak dipakai', () => {
+    const end = setJ(at(100, 0.48, 0.33), 'rWrist', { v: 0.1 });
+    expect(run([at(0, 0.75, 0.35), end])).toEqual([]);
   });
 });

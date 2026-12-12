@@ -81,7 +81,7 @@ describe('RULES sama dengan mekanik bagian 2, 10, 11', () => {
       laneX: 0.6,
       dodgeMinMs: 8000,
       dodgeMaxMs: 12_000,
-      dodgeWindowMs: 600,
+      dodgeWindowMs: 1000,
       dodgeOk: 15,
       dodgeFail: -10,
       slipX: 0.6,

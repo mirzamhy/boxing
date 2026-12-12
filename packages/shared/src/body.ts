@@ -39,12 +39,14 @@ export function isTracked(f: PoseFrame): boolean {
 }
 
 export function isPlausible(f: PoseFrame, c: Calibration): boolean {
-  const k = RULES.defense.plausibleFactor;
+  // Lengan sering terukur terlalu pendek saat kalibrasi (menekuk ke arah kamera), jadi batasnya punya lantai.
+  const D = RULES.defense;
+  const limit = (segment: number) => Math.max(segment * D.plausibleFactor, D.plausibleMinLimit);
   return (['left', 'right'] as Side[]).every((side) => {
     const a = ARM[side];
     return (
-      dist3(f.j[a.shoulder], f.j[a.elbow]) <= c.upperArm * k &&
-      dist3(f.j[a.elbow], f.j[a.wrist]) <= c.foreArm * k
+      dist3(f.j[a.shoulder], f.j[a.elbow]) <= limit(c.upperArm) &&
+      dist3(f.j[a.elbow], f.j[a.wrist]) <= limit(c.foreArm)
     );
   });
 }
