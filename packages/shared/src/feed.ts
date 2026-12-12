@@ -1,3 +1,4 @@
+import { createArena, createArenaWatch, type Arena, type ArenaStatus } from './arena';
 import { bodyView, isPlausible, isTracked, type BodyView } from './body';
 import type { Calibration } from './calibration';
 import { dist2, type PoseFrame } from './pose';
@@ -11,6 +12,7 @@ export interface FeedResult {
   view: BodyView | null;
   dropped: DropReason | null;
   untrackedMs: number;
+  arena: ArenaStatus; // keluar arena: view kosong dan pukulan tidak dihitung
 }
 
 // Menggeser posisi netral ke posisi pemain sekarang. Cepat di dekat netral, lambat saat kepala sedang
@@ -29,6 +31,7 @@ export function followNeutral(c: Calibration, f: PoseFrame, dtMs: number): void 
 export interface PlayerFeed {
   // Kalibrasi yang sedang dipakai; posisi netral dan ukuran badan di dalamnya mengikuti pemain.
   readonly calib: Calibration;
+  readonly arena: Arena;
   accept(f: PoseFrame): FeedResult;
 }
 
@@ -36,6 +39,10 @@ export interface PlayerFeed {
 export function createPlayerFeed(initial: Calibration): PlayerFeed {
   const c: Calibration = { ...initial };
   const detector = createPunchDetector(c);
+  const arena = createArena(initial);
+  const watch = createArenaWatch(arena);
+  const reach = RULES.arena.neutralMax * arena.shoulderImg;
+  let status: ArenaStatus = { issue: null, out: false };
   let lastT = -Infinity;
   let lastTrackedT: number | null = null;
   let lastView: BodyView | null = null;
@@ -43,9 +50,10 @@ export function createPlayerFeed(initial: Calibration): PlayerFeed {
 
   return {
     calib: c,
+    arena,
     accept(f) {
       if (!Number.isFinite(f.t) || f.t <= lastT) {
-        return { punches: [], view: lastView, dropped: 'time', untrackedMs };
+        return { punches: [], view: lastView, dropped: 'time', untrackedMs, arena: status };
       }
       const dt = Number.isFinite(lastT) ? f.t - lastT : 0;
       lastT = f.t;
@@ -54,18 +62,24 @@ export function createPlayerFeed(initial: Calibration): PlayerFeed {
       if (!isTracked(f)) {
         lastView = null;
         untrackedMs = f.t - lastTrackedT;
-        return { punches: [], view: null, dropped: null, untrackedMs };
+        return { punches: [], view: null, dropped: null, untrackedMs, arena: status };
       }
       lastTrackedT = f.t;
       untrackedMs = 0;
 
       if (!isPlausible(f, c)) {
-        return { punches: [], view: lastView, dropped: 'implausible', untrackedMs };
+        return { punches: [], view: lastView, dropped: 'implausible', untrackedMs, arena: status };
+      }
+      status = watch(f);
+      const punches = detector.update(f);
+      if (status.out) {
+        lastView = null;
+        return { punches: [], view: null, dropped: null, untrackedMs, arena: status };
       }
       lastView = bodyView(f, c);
-      const punches = detector.update(f);
       followNeutral(c, f, dt);
-      return { punches, view: lastView, dropped: null, untrackedMs };
+      c.noseX = Math.min(arena.centerX + reach, Math.max(arena.centerX - reach, c.noseX));
+      return { punches, view: lastView, dropped: null, untrackedMs, arena: status };
     },
   };
 }

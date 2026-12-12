@@ -1,9 +1,19 @@
 // Padanan angka di docs/mekanik.md. Ubah keduanya bersamaan.
 export const RULES = {
-  calib: { minVisibility: 0.5, minShoulderImg: 0.05, minSegment: 0.15, maxSegment: 0.5, holdMs: 3000 },
+  calib: { minVisibility: 0.5, maxShoulderImg: 0.25, maxOffCenter: 0.15, minShoulderImg: 0.05, minSegment: 0.15, maxSegment: 0.5, holdMs: 3000 },
   defense: { duckY: -0.6, guardMaxNoseDist: 0.9, plausibleFactor: 1.5, plausibleMinLimit: 0.4 },
   // Posisi netral mengikuti pemain yang maju, mundur, atau bergeser (mekanik bagian 2.1).
   neutral: { deadZone: 0.3, nearMs: 2000, farMs: 8000, maxStepMs: 100 },
+  // Batas arena, dalam S saat kalibrasi (mekanik bagian 2.2).
+  arena: {
+    halfWidth: 2.0,
+    frameMargin: 0.04,
+    maxScale: 1.6,
+    minScale: 0.55,
+    headRoom: 0.4,
+    graceMs: 700,
+    neutralMax: 1.0,
+  },
   punch: {
     historyMs: 300,
     straightExt: 0.9,

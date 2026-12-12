@@ -2,6 +2,7 @@ export * from './pose';
 export * from './rules';
 export * from './calibration';
 export * from './body';
+export * from './arena';
 export * from './punch';
 export * from './resolve';
 export * from './guard';
