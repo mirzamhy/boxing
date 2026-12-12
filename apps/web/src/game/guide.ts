@@ -1,59 +1,13 @@
 import { RULES, type PunchKind } from '@jotos/shared';
-
-type P = readonly [number, number];
-interface Figure {
-  head: P;
-  neck: P;
-  hips: P;
-  right: readonly [P, P, P]; // bahu, siku, pergelangan
-  left: readonly [P, P, P];
-  arrow?: readonly [P, P, P]; // lengkung: awal, kendali, akhir
-}
-
-const GUARD: Figure = {
-  head: [60, 26], neck: [60, 44], hips: [60, 96],
-  right: [[78, 48], [84, 72], [69, 38]],
-  left: [[42, 48], [36, 72], [51, 38]],
-};
-
-// Dilihat seperti cermin: kanan gambar = kanan pemain. Jab digambar dari samping.
-const FIGURES: Record<'jab' | 'hook' | 'uppercut' | 'guard' | 'slip' | 'duck', Figure> = {
-  jab: {
-    head: [38, 26], neck: [40, 44], hips: [36, 96],
-    right: [[42, 48], [70, 47], [98, 46]], left: [[38, 48], [46, 70], [52, 42]],
-    arrow: [[62, 34], [80, 30], [104, 34]],
-  },
-  hook: { ...GUARD, right: [[78, 48], [98, 46], [72, 24]], arrow: [[108, 34], [94, 8], [74, 12]] },
-  uppercut: { ...GUARD, right: [[78, 48], [92, 70], [70, 46]], arrow: [[104, 96], [108, 60], [86, 40]] },
-  guard: GUARD,
-  slip: {
-    head: [84, 32], neck: [78, 48], hips: [60, 96],
-    right: [[95, 54], [100, 76], [92, 44]], left: [[60, 50], [60, 74], [75, 44]],
-    arrow: [[44, 16], [60, 6], [78, 14]],
-  },
-  duck: {
-    head: [60, 50], neck: [60, 66], hips: [60, 102],
-    right: [[78, 70], [84, 92], [69, 60]], left: [[42, 70], [36, 92], [51, 60]],
-    arrow: [[96, 18], [98, 30], [96, 46]],
-  },
-};
-
-const pt = (p: P) => p.join(',');
+import { FIGURES, bodySvg } from './figures';
 
 function figure(name: keyof typeof FIGURES): string {
   const f = FIGURES[name];
-  const arm = (a: readonly P[]) => `<polyline points="${pt(f.neck)} ${a.map(pt).join(' ')}" stroke="#27D3E0"/>`;
   const a = f.arrow;
   return `<svg viewBox="0 0 120 110" aria-hidden="true">
     <defs><marker id="tip-${name}" markerWidth="5" markerHeight="5" refX="2" refY="2.5" orient="auto"><path d="M0,0 L5,2.5 L0,5 Z" fill="#F2B705"/></marker></defs>
-    <g fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
-      <line x1="${f.neck[0]}" y1="${f.neck[1]}" x2="${f.hips[0] + 9}" y2="${f.hips[1]}" stroke="#F28C28"/>
-      <line x1="${f.neck[0]}" y1="${f.neck[1]}" x2="${f.hips[0] - 9}" y2="${f.hips[1]}" stroke="#F5E02B"/>
-      <circle cx="${f.head[0]}" cy="${f.head[1]}" r="11" stroke="#E5343D"/>
-      ${arm(f.left)}${arm(f.right)}
-      ${a ? `<path d="M${pt(a[0])} Q${pt(a[1])} ${pt(a[2])}" stroke="#F2B705" stroke-width="3" stroke-linecap="butt" marker-end="url(#tip-${name})"/>` : ''}
-    </g>
-    ${[f.left[2], f.right[2]].map((w) => `<circle cx="${w[0]}" cy="${w[1]}" r="5" fill="#fff"/>`).join('')}
+    ${bodySvg(f)}
+    ${a ? `<path d="M${a[0].join(',')} Q${a[1].join(',')} ${a[2].join(',')}" fill="none" stroke="#F2B705" stroke-width="3" marker-end="url(#tip-${name})"/>` : ''}
   </svg>`;
 }
 
@@ -112,6 +66,13 @@ const CARDS: ReadonlyArray<{ fig: keyof typeof FIGURES; title: string; how: stri
   },
 ];
 
+// Siapa yang memukul, dilihat dari warna lingkaran di layar.
+export const LEGEND = `<ul class="legend">
+  <li><span class="dot mine"></span><p><strong>Lingkaran putih, kuning, atau biru:</strong> kamu yang memukul.</p></li>
+  <li><span class="dot enemy"></span><p><strong>Lingkaran merah di wajahmu:</strong> musuh yang memukul. Angkat guard.</p></li>
+  <li><span class="dot cue"></span><p><strong>Tulisan oranye HINDARI!:</strong> musuh memukul. Geser kepala atau merunduk.</p></li>
+</ul>`;
+
 export function guideHtml(): string {
   const cards = CARDS.map(
     (c) => `<li>${figure(c.fig)}
@@ -120,8 +81,9 @@ export function guideHtml(): string {
   return `
     <header class="guide-head">
       <h2 id="guide-title" tabindex="-1" autofocus>Gerakan</h2>
-      <button class="btn btn-primary" type="button" id="guide-close">Mulai</button>
+      <button class="btn btn-primary" type="button" id="guide-close">Tutup</button>
     </header>
+    ${LEGEND}
     <ul class="guide-grid">${cards}</ul>
     <section class="guide-break">
       <h3>Guard pecah</h3>
