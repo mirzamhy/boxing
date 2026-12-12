@@ -24,9 +24,8 @@ const LOG_SIZE = 3;
 const GUIDE_KEY = 'jotos.panduan';
 const VIEW_KEY = 'jotos.tampilan';
 const VIEWS = [
-  { label: 'Kamera + rangka', video: true, bones: true },
-  { label: 'Rangka saja', video: false, bones: true },
-  { label: 'Kamera saja', video: true, bones: false },
+  { label: 'Kamera + rangka', video: true },
+  { label: 'Rangka saja', video: false },
 ] as const;
 const CUE_TEXT: Record<CueFrom, string> = {
   kiri: 'HINDARI! Dari kiri',
@@ -253,11 +252,13 @@ export function mountPractice(root: HTMLElement): () => void {
 
       fitCanvas(canvas, stage);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      drawBody(t);
+      if (video.hidden) drawGrid(ctx);
 
       if (phase === 'calib') stepCalib(t, f);
       else if (phase === 'countdown') stepCountdown(t, f);
       else if (phase === 'session') stepSession(t, f);
+      // Paling akhir, supaya target dan cincin serangan tidak menutupi penanda badan.
+      drawBody(t);
 
       if (lastFrame && calib) showReadout(lastFrame, calib);
       showGuard(practice?.guard ?? null, t);
@@ -273,8 +274,6 @@ export function mountPractice(root: HTMLElement): () => void {
   }
 
   function drawBody(t: number): void {
-    if (video.hidden) drawGrid(ctx);
-    if (!VIEWS[view]!.bones) return;
     drawSkeleton(ctx, source!.skeleton(), {
       guard: lastView && lastFrame && calib ? guardHands(lastFrame, calib) : null,
       punch: glow && t < glow.until ? glow : null,

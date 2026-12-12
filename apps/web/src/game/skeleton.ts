@@ -1,4 +1,4 @@
-import type { PoseFrame, Side } from '@jotos/shared';
+import { RULES, type PoseFrame, type Side } from '@jotos/shared';
 import type { Landmark } from '../camera/landmarks';
 
 // Titik gambar kerangka, hanya untuk tampilan. Aturan main tetap memakai 9 sendi di PoseFrame.
@@ -14,7 +14,10 @@ const MP_POINTS = [0, -1, 12, 14, 16, 11, 13, 15, 24, 26, 28, 23, 25, 27, 5, 2, 
 const NECK = 1;
 const R_SHOULDER = 2;
 const L_SHOULDER = 5;
-export const MIN_VISIBLE = 0.5;
+const MIN_VISIBLE = 0.5;
+// Tangan yang bergerak cepat terlihat kabur; batasnya sama dengan yang dipakai detektor pukulan.
+const MIN_VISIBLE_ARM = RULES.punch.minVisibility;
+const HANDS: Record<number, string> = { 4: 'KANAN', 7: 'KIRI' };
 
 const ARM_POINTS: Record<Side, readonly number[]> = { right: [2, 3, 4], left: [5, 6, 7] };
 
@@ -70,7 +73,7 @@ export function drawSkeleton(ctx: CanvasRenderingContext2D, pts: readonly Skelet
   const W = ctx.canvas.width;
   const line = Math.max(3, W * 0.005);
   const r = Math.max(8, W * 0.011);
-  const seen = (i: number) => (pts[i]?.v ?? 0) >= MIN_VISIBLE;
+  const seen = (i: number) => (pts[i]?.v ?? 0) >= (i === 3 || i === 4 || i === 6 || i === 7 ? MIN_VISIBLE_ARM : MIN_VISIBLE);
 
   ctx.save();
   ctx.lineCap = 'round';
@@ -92,6 +95,21 @@ export function drawSkeleton(ctx: CanvasRenderingContext2D, pts: readonly Skelet
   pts.forEach((p, i) => {
     if (!seen(i)) return;
     const guarding = (i === 4 && style.guard?.right) || (i === 7 && style.guard?.left);
+    const hand = HANDS[i];
+    if (hand) {
+      ctx.save();
+      ctx.lineWidth = line;
+      ctx.strokeStyle = guarding ? '#3BB273' : '#27D3E0';
+      ctx.beginPath();
+      ctx.arc(p.x * W, p.y * W, r * 2.6, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#0E0F12';
+      ctx.fillStyle = '#FFFFFF';
+      ctx.strokeText(hand, p.x * W, p.y * W + r * 3.9);
+      ctx.fillText(hand, p.x * W, p.y * W + r * 3.9);
+      ctx.restore();
+    }
     ctx.fillStyle = guarding ? '#3BB273' : '#FFFFFF';
     ctx.strokeStyle = '#0E0F12';
     ctx.beginPath();
