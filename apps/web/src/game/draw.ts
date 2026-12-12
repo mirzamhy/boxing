@@ -1,16 +1,5 @@
-import { RULES, type Calibration, type Joint, type PoseFrame, type PunchKind } from '@jotos/shared';
+import { RULES, type Calibration, type PoseFrame, type PunchKind } from '@jotos/shared';
 import type { Target } from './practice-engine';
-
-const BONES: Array<[Joint, Joint]> = [
-  ['lShoulder', 'rShoulder'],
-  ['lShoulder', 'lElbow'],
-  ['lElbow', 'lWrist'],
-  ['rShoulder', 'rElbow'],
-  ['rElbow', 'rWrist'],
-  ['lShoulder', 'lHip'],
-  ['rShoulder', 'rHip'],
-  ['lHip', 'rHip'],
-];
 
 export const KIND_COLOR: Record<PunchKind, string> = {
   straight: '#FFFFFF',
@@ -39,23 +28,6 @@ export function fitCanvas(canvas: HTMLCanvasElement, box: HTMLElement): void {
     canvas.width = w;
     canvas.height = h;
   }
-}
-
-export function drawSkeleton(ctx: CanvasRenderingContext2D, f: PoseFrame): void {
-  const W = ctx.canvas.width;
-  ctx.save();
-  ctx.strokeStyle = 'rgba(237, 230, 214, 0.85)';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  for (const [a, b] of BONES) {
-    ctx.moveTo(f.j[a].ix * W, f.j[a].iy * W);
-    ctx.lineTo(f.j[b].ix * W, f.j[b].iy * W);
-  }
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(f.j.nose.ix * W, f.j.nose.iy * W, 10, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.restore();
 }
 
 // Panduan kalibrasi: kotak badan dan lingkaran kepala garis putus-putus, hijau kalau badan sudah pas.
@@ -98,5 +70,37 @@ export function drawTarget(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(KIND_LABEL[t.kind], p.ix * W, p.iy * W);
+  ctx.restore();
+}
+
+// Pukulan latihan yang datang: cincin membesar di depan wajah, penuh tepat saat dinilai.
+export function drawIncoming(
+  ctx: CanvasRenderingContext2D,
+  f: PoseFrame,
+  c: Calibration,
+  kind: PunchKind,
+  progress: number,
+): void {
+  const W = ctx.canvas.width;
+  const x = f.j.nose.ix * W;
+  const y = f.j.nose.iy * W;
+  const full = 0.75 * c.shoulderImg * W;
+  ctx.save();
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = 'rgba(215, 38, 61, 0.5)';
+  ctx.beginPath();
+  ctx.arc(x, y, full, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = '#D7263D';
+  ctx.beginPath();
+  ctx.arc(x, y, full * Math.min(1, Math.max(0.1, progress)), 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = '#FFFFFF';
+  const size = Math.max(20, Math.round(full * 0.4));
+  ctx.font = `${size}px Anton, Impact, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'bottom';
+  ctx.fillText(KIND_LABEL[kind], x, Math.max(size + 8, y - full - 8));
   ctx.restore();
 }

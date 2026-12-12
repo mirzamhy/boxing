@@ -27,6 +27,7 @@ export async function createCameraSource(video: HTMLVideoElement): Promise<PoseS
       lastVideoTime = video.currentTime;
       return tracker.detect(video, t);
     },
+    skeleton: () => tracker.skeleton(),
     close() {
       try {
         tracker.close();

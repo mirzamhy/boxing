@@ -11,11 +11,11 @@ describe('sumber demo', () => {
     expect(c.shoulderImg).toBeCloseTo(0.2, 6);
   });
 
-  it('menghasilkan tepat satu jab kanan per siklus setelah 4 detik', () => {
+  it('tepat satu pukulan kanan per siklus setelah 4 detik, termasuk hook dan uppercut', () => {
     const feed = createPlayerFeed(c);
     const punches: PunchEvent[] = [];
     let dropped = 0;
-    for (let t = 0; t <= 10_000; t += 33) {
+    for (let t = 0; t < 16_000; t += 33) {
       const r = feed.accept(demoFrame(t));
       punches.push(...r.punches);
       if (r.dropped) dropped++;
@@ -24,9 +24,12 @@ describe('sumber demo', () => {
     expect(punches.map((p) => [p.hand, p.kind])).toEqual([
       ['right', 'straight'],
       ['right', 'straight'],
+      ['right', 'hook'],
       ['right', 'straight'],
+      ['right', 'straight'],
+      ['right', 'uppercut'],
     ]);
-    expect(punches.map((p) => Math.floor((p.t - 4000) / 2000))).toEqual([0, 1, 2]);
+    expect(punches.map((p) => Math.floor((p.t - 4000) / 2000))).toEqual([0, 1, 2, 3, 4, 5]);
   });
 
   it('slip ke kanan 0,7 S di tengah siklus', () => {
@@ -35,8 +38,8 @@ describe('sumber demo', () => {
     expect(view.head.x).toBeCloseTo(0.7, 6);
   });
 
-  it('guard terjaga di setiap saat, termasuk saat slip dan jab', () => {
-    for (let t = 0; t <= 10_000; t += 10) expect(guardPose(demoFrame(t)), `t=${t}`).toBe(true);
+  it('guard terjaga selama pemanasan dan siklus jab, supaya kalibrasi demo selesai', () => {
+    for (let t = 0; t < 8000; t += 10) expect(guardPose(demoFrame(t)), `t=${t}`).toBe(true);
   });
 
   it('createDemoSource memakai waktu panggilan pertama sebagai nol', () => {
