@@ -1,6 +1,7 @@
 export type Route =
   | { name: 'home' }
   | { name: 'practice' }
+  | { name: 'avatar' }
   | { name: 'lobby' }
   | { name: 'room'; code: string }
   | { name: 'notFound' };
@@ -9,6 +10,7 @@ export function matchRoute(path: string): Route {
   const p = path.replace(/\/+$/, '') || '/';
   if (p === '/') return { name: 'home' };
   if (p === '/latihan') return { name: 'practice' };
+  if (p === '/avatar') return { name: 'avatar' };
   if (p === '/main') return { name: 'lobby' };
   const m = /^\/r\/([A-Za-z0-9]{6})$/.exec(p);
   if (m) return { name: 'room', code: m[1]!.toUpperCase() };

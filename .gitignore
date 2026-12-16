@@ -11,3 +11,4 @@ Thumbs.db
 .idea/
 server-data/
 apps/web/public/mediapipe/
+apps/web/public/local/
