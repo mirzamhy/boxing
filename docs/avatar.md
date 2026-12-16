@@ -9,6 +9,8 @@ Status: percobaan. Modelnya masih karakter survivor dari repo `survivor` (tanpa 
 1. Salin model ke `apps/web/public/local/avatar.glb` (folder ini tidak masuk git). Contoh: `output/survivors/unarmed/jake_male_unarmed.glb` dari repo `survivor`.
 2. Buka `/avatar` untuk kamera, atau `/avatar?video=/local/<file>.mp4` untuk rekaman. Rekaman harus berupa gambar kamera asli (tidak dicerminkan).
 3. Tombol **Tampilan** mengganti antara cermin (searah video) dan seperti yang dilihat lawan.
+4. Tombol **Sudut** mengganti kamera 3D antara depan dan samping (60°). Jab lurus ke arah kamera paling jelas dilihat dari samping.
+5. Bilah atas menampilkan pukulan yang dideteksi, misalnya "JAB KANAN".
 
 ## Cara kerja (`apps/web/src/avatar/avatar.ts`)
 
@@ -20,8 +22,20 @@ Status: percobaan. Modelnya masih karakter survivor dari repo `survivor` (tanpa 
 - Seluruh avatar bergeser saat pemain slip atau merunduk. Titik tengahnya pelan-pelan mengikuti pemain (sekitar 3 detik) dan pergeserannya dibatasi selebar arena (2 S).
 - Jari selalu mengepal, kaki diam di tempat.
 
+### Bantuan pukulan
+
+Kamera kurang membaca lengan yang lurus ke arah kamera, jadi jab dari kamera saja terlihat pendek. Halaman ini memakai detektor pukulan yang sama dengan game (kalibrasi otomatis dari 30 frame pertama yang badannya utuh). Begitu pukulan terdeteksi:
+
+| Waktu | Lengan avatar |
+| --- | --- |
+| 0 sampai 90 ms | Bergerak dari posisi kamera ke pose pukulan penuh |
+| 90 sampai 200 ms | Tahan di pose pukulan |
+| 200 sampai 400 ms | Kembali mengikuti kamera |
+
+Pose pukulan (arah dalam ruang badan): jab lurus ke depan setinggi bahu sedikit ke tengah; hook siku ke samping setinggi bahu dengan lengan bawah melintang ke tengah; uppercut siku di bawah dengan lengan bawah naik ke depan. Badan ikut berputar 18° ke arah tangan yang memukul.
+
 ## Yang belum
 
-- Jab ke arah kamera masih terlihat pendek. Rencananya pukulan yang sudah terdeteksi dibantu animasi sampai lengan lurus.
+- Bantuan baru muncul setelah pukulan terdeteksi, jadi animasinya sedikit terlambat dari gerakan asli.
 - Model petinju sendiri (sarung tinju, celana pendek, kuda-kuda).
 - Dipakai di pertandingan online: titik pose lawan dari server menggerakkan avatar lawan.
