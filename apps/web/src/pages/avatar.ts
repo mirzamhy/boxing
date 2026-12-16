@@ -7,14 +7,19 @@ import { drawSkeleton } from '../game/skeleton';
 
 // Halaman percobaan: kamera atau rekaman di kiri, avatar 3D yang meniru gerakan di kanan.
 // ?video=/local/x.mp4 memakai rekaman, tanpa itu memakai kamera.
-const MODEL_URL = '/local/avatar.glb';
+// Model petinju dari repo survivor (scripts/build_boxer.py): sudut merah dan sudut biru.
+const MODELS = { merah: '/models/petinju-merah.glb', biru: '/models/petinju-biru.glb' } as const;
 const BASELINE_FRAMES = 20;
 // Titik tengah pelan-pelan mengikuti pemain (sekitar 3 detik), jadi slip cepat terlihat
 // tapi berdiri di tempat lain tidak membuat avatar keluar ring.
 const FOLLOW = 0.01;
 
 export function mountAvatar(root: HTMLElement): () => void {
-  const video = new URLSearchParams(location.search).get('video');
+  const params = new URLSearchParams(location.search);
+  const video = params.get('video');
+  const corner = params.get('warna') === 'biru' ? 'biru' : 'merah';
+  const other = new URLSearchParams(params);
+  other.set('warna', corner === 'merah' ? 'biru' : 'merah');
   root.innerHTML = `
     <main class="practice avatar-page">
       <header class="practice-hud">
@@ -22,11 +27,12 @@ export function mountAvatar(root: HTMLElement): () => void {
         <div class="hud-actions">
           <a class="btn" href="/avatar" data-link>Pakai kamera</a>
           <a class="btn" href="/avatar?video=/local/latihan-12des.mp4" data-link>Pakai rekaman</a>
+          <a class="btn" href="/avatar?${other.toString()}" data-link>Ganti ke ${corner === 'merah' ? 'biru' : 'merah'}</a>
           <button class="btn" type="button" id="mirror"></button>
           <button class="btn" type="button" id="angle"></button>
         </div>
       </header>
-      <p class="turn" id="turn">Percobaan avatar. Model ini sementara; model petinju dibuat nanti.</p>
+      <p class="turn" id="turn">Percobaan avatar: petinju sudut ${corner} meniru gerakanmu.</p>
       <div class="avatar-grid">
         <div class="stage" id="cam-box"><video id="video" muted playsinline></video><canvas id="cam-overlay"></canvas>
           <p class="stage-msg" id="msg" aria-live="polite">Menyiapkan…</p></div>
@@ -142,7 +148,7 @@ export function mountAvatar(root: HTMLElement): () => void {
   (async () => {
     try {
       msg.textContent = 'Memuat model 3D dan pendeteksi gerak…';
-      [avatar, tracker] = await Promise.all([createAvatar(avatarCanvas, MODEL_URL), createPoseTracker()]);
+      [avatar, tracker] = await Promise.all([createAvatar(avatarCanvas, MODELS[corner]), createPoseTracker()]);
       if (stopped) return;
       setAngle();
       if (video) {
@@ -158,7 +164,7 @@ export function mountAvatar(root: HTMLElement): () => void {
     } catch (e) {
       console.error(e);
       msg.textContent = /Tulang|glb|404|fetch/i.test(String(e))
-        ? 'Model avatar belum ada. Salin model ke apps/web/public/local/avatar.glb.'
+        ? 'Model petinju gagal dimuat. Periksa apps/web/public/models/.'
         : video
           ? 'Rekaman gagal diputar. Periksa file di apps/web/public/local/.'
           : cameraErrorMessage(e);
