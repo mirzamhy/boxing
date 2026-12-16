@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import type { PunchKind, Side } from '@jotos/shared';
 import type { RawPose } from '../camera/pose-tracker';
 
 // Avatar percobaan: tulang Mixamo digerakkan langsung dari titik dunia MediaPipe.
@@ -21,9 +22,35 @@ const HAND_MIN_FRONT = 0.05; // meter: kepalan selalu di depan bahu
 const FIST = THREE.MathUtils.degToRad(-80);
 const SHOULDER_WIDTH = 0.37; // meter, jarak dua sendi bahu model
 
+// Bantuan pukulan: kamera kurang membaca lengan yang lurus ke depan, jadi setelah game mendeteksi
+// pukulan, lengan avatar dibawa ke pose pukulan penuh lalu kembali mengikuti kamera.
+const PUNCH_IN_MS = 90;
+const PUNCH_HOLD_MS = 110;
+const PUNCH_OUT_MS = 200;
+const PUNCH_TWIST = THREE.MathUtils.degToRad(18);
+// Arah lengan atas dan lengan bawah dalam ruang badan, untuk tangan kiri (sisi +X).
+// x dikali -1 untuk tangan kanan. z = ke depan (ke lawan).
+const PUNCH_POSE: Record<PunchKind, { upper: THREE.Vector3; fore: THREE.Vector3 }> = {
+  straight: { upper: new THREE.Vector3(-0.2, 0.08, 1), fore: new THREE.Vector3(-0.15, 0.05, 1) },
+  hook: { upper: new THREE.Vector3(0.75, 0.05, 0.65), fore: new THREE.Vector3(-1, 0.05, 0.3) },
+  uppercut: { upper: new THREE.Vector3(0.1, -0.55, 0.85), fore: new THREE.Vector3(-0.15, 1, 0.45) },
+};
+
+function punchWeight(age: number): number {
+  if (age < 0) return 0;
+  if (age < PUNCH_IN_MS) return age / PUNCH_IN_MS;
+  if (age < PUNCH_IN_MS + PUNCH_HOLD_MS) return 1;
+  const out = (age - PUNCH_IN_MS - PUNCH_HOLD_MS) / PUNCH_OUT_MS;
+  return out >= 1 ? 0 : 1 - out * out;
+}
+
 export interface Avatar {
   // shift: geser badan dalam lebar bahu (x ke kanan pemain, y ke bawah).
   update(pose: RawPose | null, shift: { x: number; y: number } | null): void;
+  // Pukulan yang dideteksi game: lengan itu dibantu animasi sampai lurus.
+  punch(hand: Side, kind: PunchKind): void;
+  // Sudut kamera dalam derajat: 0 = dari depan (seperti lawan), 60 = dari samping.
+  setView(deg: number): void;
   render(): void;
   resize(w: number, h: number): void;
   dispose(): void;
@@ -58,8 +85,12 @@ export async function createAvatar(canvas: HTMLCanvasElement, url: string): Prom
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#0E0F12');
   const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
-  camera.position.set(0, 1.4, 2.3);
-  camera.lookAt(0, 1.25, 0);
+  const place = (deg: number) => {
+    const a = THREE.MathUtils.degToRad(deg);
+    camera.position.set(Math.sin(a) * 2.3, 1.4, Math.cos(a) * 2.3);
+    camera.lookAt(0, 1.25, 0);
+  };
+  place(0);
   scene.add(new THREE.HemisphereLight('#EDE6D6', '#2A2C33', 1.6));
   const sun = new THREE.DirectionalLight('#ffffff', 2.2);
   sun.position.set(1.5, 3, 2.5);
@@ -127,6 +158,7 @@ export async function createAvatar(canvas: HTMLCanvasElement, url: string): Prom
   }
 
   let smooth: THREE.Vector3[] | null = null;
+  const punches: Partial<Record<Side, { kind: PunchKind; start: number }>> = {};
   const base = root.position.clone();
 
   return {
@@ -146,7 +178,12 @@ export async function createAvatar(canvas: HTMLCanvasElement, url: string): Prom
 
       // Pinggul sering di luar bingkai webcam dan tebakannya meleset, jadi badan hanya diputar
       // dari garis bahu (menoleh dan miring), tidak membungkuk.
-      const torso = basis(p[MP.lShoulder]!.clone().sub(p[MP.rShoulder]!), new THREE.Vector3(0, 1, 0));
+      const camTorso = basis(p[MP.lShoulder]!.clone().sub(p[MP.rShoulder]!), new THREE.Vector3(0, 1, 0));
+      const now2 = performance.now();
+      const weight = (s: Side) => (punches[s] ? punchWeight(now2 - punches[s]!.start) : 0);
+      // Pukulan memutar badan: bahu yang memukul maju.
+      const twist = (weight('right') - weight('left')) * PUNCH_TWIST;
+      const torso = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), twist).multiply(camTorso);
       const id = new THREE.Quaternion();
       B.spine.forEach((b, i) => setWorld(b, id.clone().slerp(torso, (i + 1) / 3).multiply(restWorld.get(b)!)));
 
@@ -167,17 +204,37 @@ export async function createAvatar(canvas: HTMLCanvasElement, url: string): Prom
       };
       const hand = (w: number, i: number, k: number) =>
         p[i]!.clone().add(p[k]!).multiplyScalar(0.5).sub(p[w]!);
-      aim(B.lArm, B.lFore, seg(MP.lShoulder, MP.lElbow));
-      aim(B.lFore, B.lHand, seg(MP.lElbow, MP.lWrist));
-      aim(B.lHand, bone('LeftHandMiddle1'), hand(MP.lWrist, MP.lIndex, MP.lPinky));
-      aim(B.rArm, B.rFore, seg(MP.rShoulder, MP.rElbow));
-      aim(B.rFore, B.rHand, seg(MP.rElbow, MP.rWrist));
-      aim(B.rHand, bone('RightHandMiddle1'), hand(MP.rWrist, MP.rIndex, MP.rPinky));
+      const blend = (side: Side, part: 'upper' | 'fore', tracked: THREE.Vector3) => {
+        const w = weight(side);
+        if (w <= 0) return tracked;
+        const pose = PUNCH_POSE[punches[side]!.kind][part].clone();
+        if (side === 'right') pose.x = -pose.x;
+        pose.normalize().applyQuaternion(torso);
+        return tracked.clone().normalize().lerp(pose, w);
+      };
+      for (const s of ['left', 'right'] as const) {
+        const L = s === 'left';
+        const [sh, el, wr, ix, pk] = L
+          ? [MP.lShoulder, MP.lElbow, MP.lWrist, MP.lIndex, MP.lPinky]
+          : [MP.rShoulder, MP.rElbow, MP.rWrist, MP.rIndex, MP.rPinky];
+        const [arm, fore, hnd] = L ? [B.lArm, B.lFore, B.lHand] : [B.rArm, B.rFore, B.rHand];
+        aim(arm, fore, blend(s, 'upper', seg(sh, el)));
+        aim(fore, hnd, blend(s, 'fore', seg(el, wr)));
+        // Saat dibantu, kepalan lurus dengan lengan bawah.
+        const handDir = hand(wr, ix, pk).normalize().lerp(blend(s, 'fore', seg(el, wr)).normalize(), weight(s));
+        aim(hnd, bone(L ? 'LeftHandMiddle1' : 'RightHandMiddle1'), handDir);
+      }
 
       if (shift) {
         // Kanan pemain = -X avatar. Turun di gambar = turun di dunia.
         root.position.set(base.x - shift.x * SHOULDER_WIDTH, base.y - Math.max(0, shift.y) * SHOULDER_WIDTH, base.z);
       }
+    },
+    punch(hand, kind) {
+      punches[hand] = { kind, start: performance.now() };
+    },
+    setView(deg) {
+      place(deg);
     },
     render() {
       renderer.render(scene, camera);

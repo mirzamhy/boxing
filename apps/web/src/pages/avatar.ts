@@ -1,8 +1,8 @@
-import { RULES, dist2, type PoseFrame } from '@jotos/shared';
+import { JOINTS, RULES, calibrate, createPunchDetector, dist2, type PoseFrame, type PunchDetector } from '@jotos/shared';
 import { createAvatar, type Avatar } from '../avatar/avatar';
 import { cameraErrorMessage, openCamera, stopCamera } from '../camera/camera';
 import { createPoseTracker, type PoseTracker } from '../camera/pose-tracker';
-import { fitCanvas } from '../game/draw';
+import { KIND_LABEL, fitCanvas } from '../game/draw';
 import { drawSkeleton } from '../game/skeleton';
 
 // Halaman percobaan: kamera atau rekaman di kiri, avatar 3D yang meniru gerakan di kanan.
@@ -23,6 +23,7 @@ export function mountAvatar(root: HTMLElement): () => void {
           <a class="btn" href="/avatar" data-link>Pakai kamera</a>
           <a class="btn" href="/avatar?video=/local/latihan-12des.mp4" data-link>Pakai rekaman</a>
           <button class="btn" type="button" id="mirror"></button>
+          <button class="btn" type="button" id="angle"></button>
         </div>
       </header>
       <p class="turn" id="turn">Percobaan avatar. Model ini sementara; model petinju dibuat nanti.</p>
@@ -41,6 +42,7 @@ export function mountAvatar(root: HTMLElement): () => void {
   const msg = $('#msg');
   const mirrorBtn = $<HTMLButtonElement>('#mirror');
 
+  let avatar: Avatar | null = null;
   // Cermin: avatar dibalik supaya searah dengan video. Mati: seperti yang dilihat lawan.
   let mirror = true;
   const setMirror = () => {
@@ -48,6 +50,18 @@ export function mountAvatar(root: HTMLElement): () => void {
     mirrorBtn.textContent = mirror ? 'Tampilan: cermin' : 'Tampilan: dilihat lawan';
   };
   setMirror();
+  // Jab lurus ke arah kamera sulit terlihat dari depan, jadi ada sudut samping.
+  const angleBtn = $<HTMLButtonElement>('#angle');
+  let side = false;
+  const setAngle = () => {
+    avatar?.setView(side ? 60 : 0);
+    angleBtn.textContent = side ? 'Sudut: samping' : 'Sudut: depan';
+  };
+  setAngle();
+  angleBtn.addEventListener('click', () => {
+    side = !side;
+    setAngle();
+  });
   mirrorBtn.addEventListener('click', () => {
     mirror = !mirror;
     setMirror();
@@ -56,10 +70,40 @@ export function mountAvatar(root: HTMLElement): () => void {
   let stopped = false;
   let raf = 0;
   let tracker: PoseTracker | null = null;
-  let avatar: Avatar | null = null;
   let stream: MediaStream | null = null;
   const baseline: PoseFrame[] = [];
   let zero: { x: number; y: number; s: number } | null = null;
+  // Detektor pukulan yang sama dengan game. Kalibrasi otomatis dari 30 frame pertama yang badannya utuh.
+  const calibFrames: PoseFrame[] = [];
+  let detector: PunchDetector | null = null;
+  let labelUntil = 0;
+  const turn = $('#turn');
+  const idleText = turn.textContent!;
+
+  function detect(f: PoseFrame, t: number): void {
+    if (!detector) {
+      if (!JOINTS.every((k) => f.j[k].v >= RULES.calib.minVisibility)) return;
+      calibFrames.push(f);
+      if (calibFrames.length < 30) return;
+      try {
+        detector = createPunchDetector(calibrate(calibFrames));
+      } catch {
+        calibFrames.length = 0;
+      }
+      return;
+    }
+    for (const e of detector.update(f)) {
+      avatar?.punch(e.hand, e.kind);
+      turn.textContent = `${KIND_LABEL[e.kind]} ${e.hand === 'left' ? 'KIRI' : 'KANAN'}`;
+      turn.className = 'turn mine';
+      labelUntil = t + 700;
+    }
+    if (labelUntil && t > labelUntil) {
+      labelUntil = 0;
+      turn.textContent = idleText;
+      turn.className = 'turn';
+    }
+  }
 
   function shiftOf(f: PoseFrame): { x: number; y: number } | null {
     const ok = f.j.nose.v > 0.5 && f.j.lShoulder.v > 0.5 && f.j.rShoulder.v > 0.5;
@@ -86,6 +130,7 @@ export function mountAvatar(root: HTMLElement): () => void {
     if (tracker && el.readyState >= 2) {
       const f = tracker.detect(el, t);
       if (f) {
+        detect(f, t);
         avatar?.update(tracker.landmarks(), shiftOf(f));
         ctx.clearRect(0, 0, overlay.width, overlay.height);
         drawSkeleton(ctx, tracker.skeleton(), { guard: null, punch: null });
@@ -99,6 +144,7 @@ export function mountAvatar(root: HTMLElement): () => void {
       msg.textContent = 'Memuat model 3D dan pendeteksi gerak…';
       [avatar, tracker] = await Promise.all([createAvatar(avatarCanvas, MODEL_URL), createPoseTracker()]);
       if (stopped) return;
+      setAngle();
       if (video) {
         el.src = video;
         el.loop = true;
