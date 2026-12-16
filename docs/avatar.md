@@ -2,12 +2,19 @@
 
 Tujuan: mengganti video kamera lawan dengan karakter 3D yang meniru gerakan pemain. Yang dikirim ke lawan cukup titik-titik pose, bukan video, jadi lebih ringan dan wajah serta kamar pemain tidak terlihat.
 
-Status: percobaan. Modelnya masih karakter survivor dari repo `survivor` (tanpa senjata). Model petinju dibuat terpisah nanti.
+Status: percobaan dengan model petinju sendiri.
+
+## Model petinju
+
+- File: `apps/web/public/models/petinju-merah.glb` dan `petinju-biru.glb` (sekitar 700 KB, 1980 segitiga, tinggi 1,80 m).
+- Dibuat di repo `survivor` dengan `scripts/build_boxer.py` (Blender 5.2): `blender -b --factory-startup -P scripts/build_boxer.py -- --color red` (atau `blue`). Render cek ada di `renders/boxer_*.png`.
+- Kepala, badan, rangka Mixamo, dan bobot tulang dipakai ulang dari survivor. Yang diganti: tangan berjari jadi sarung tinju (lebar sekitar 0,17 m, menempel kaku ke tulang tangan, pita putih di pergelangan), baju jadi singlet, celana jadi celana pendek tinju dengan pinggang putih, dan sepatu tinju tinggi.
+- Warna sudut ring: merah dan biru, supaya dua pemain mudah dibedakan.
 
 ## Cara mencoba
 
-1. Salin model ke `apps/web/public/local/avatar.glb` (folder ini tidak masuk git). Contoh: `output/survivors/unarmed/jake_male_unarmed.glb` dari repo `survivor`.
-2. Buka `/avatar` untuk kamera, atau `/avatar?video=/local/<file>.mp4` untuk rekaman. Rekaman harus berupa gambar kamera asli (tidak dicerminkan).
+1. Buka `/avatar` untuk kamera, atau `/avatar?video=/local/<file>.mp4` untuk rekaman. Rekaman harus berupa gambar kamera asli (tidak dicerminkan).
+2. Tambahkan `&warna=biru` (atau tombol **Ganti ke biru**) untuk petinju sudut biru.
 3. Tombol **Tampilan** mengganti antara cermin (searah video) dan seperti yang dilihat lawan.
 4. Tombol **Sudut** mengganti kamera 3D antara depan dan samping (60°). Jab lurus ke arah kamera paling jelas dilihat dari samping.
 5. Bilah atas menampilkan pukulan yang dideteksi, misalnya "JAB KANAN".
