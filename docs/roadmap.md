@@ -52,7 +52,7 @@ Ditunda dari review F2:
 - Rekaman pose bisa disimpan dari panel debug ke file JSON untuk fixture tes.
 
 ### F3 Room dan video
-Catatan: sedang dicoba avatar 3D sebagai pengganti video lawan (`docs/avatar.md`, halaman `/avatar`). Kalau hasilnya bagus, F3 menjadi room + avatar dan video kamera hanya pilihan tambahan.
+Catatan: sedang dicoba avatar 3D sebagai pengganti video lawan (`docs/avatar.md`, halaman `/avatar`). Konsep pertandingan berbasis tell ada di `docs/konsep-match.md`. Kalau hasilnya bagus, F3 menjadi room + avatar dan video kamera hanya pilihan tambahan.
 
 - Server: `hello`, `createRoom`, `joinRoom`, `roomState`, `signal`, `ping`/`pong`.
 - Klien: lobi, halaman room, WebRTC dengan STUN publik.
