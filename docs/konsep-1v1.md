@@ -1,6 +1,6 @@
 # Konsep match 1 lawan 1: layar, jarak berdiri, dan ruang gerak
 
-Status: bagian 1 (layar persiapan) sudah dibuat di halaman `/siap`. Bagian lain masih konsep. Melengkapi `docs/konsep-match.md` (baca tell).
+Status: bagian 1 (layar persiapan) sudah ada di `/siap`. Versi pertama bagian 2 sampai 4 (ring, kena secara bentuk, layar mata sendiri) sudah ada di `/tanding` melawan bot. Main online belum. Melengkapi `docs/konsep-match.md` (baca tell).
 
 Tujuan: gerakan badan sungguhan punya arti sungguhan. Slip 23 cm benar-benar membuat sarung lawan lewat di samping kepala, maju selangkah benar-benar membuatmu masuk jarak pukul.
 
@@ -133,7 +133,38 @@ Sudut pandang **mata sendiri (FPS)**: kamera game ada di kepala avatarmu, mengha
 - **Kamera kamu** kecil di bawah kiri, dengan rangka, untuk cek apakah badanmu masih terbaca.
 - Saat kena: layar sedikit terguncang ke arah pukulan, tepi layar merah sebentar. Saat menghindar: tulisan kecil "LEWAT" di sisi sarung lawan lewat.
 
-## 5. Yang perlu dibuat (urutan)
+## 5. Versi pertama: `/tanding` melawan bot
+
+Coba dengan rekaman: `/tanding?video=/local/latihan-12des.mp4`. Tombol di beranda: **Tanding lawan bot**.
+
+- **Mulai:** berdiri di garis start dengan badan sampai pinggul terlihat, tahan 30 frame. Lalu hitung mundur 3 detik dan satu ronde 90 detik.
+- **Posisimu di ring** (`apps/web/src/pages/match.ts`):
+  - geser kepala = (hidung − hidung saat mulai) ÷ S × 0,38 m, dibatasi ±0,8 m;
+  - merunduk sama, dibatasi 0,6 m;
+  - maju-mundur = perubahan jarak dari lebar bahu, dibatasi ±0,4 m;
+  - jarak minimum ke bot 0,6 m (badan tidak bisa menembus lawan).
+- **Aturan ring** (`packages/shared/src/ring.ts`, angka di `RULES.ring`):
+  - zona jauh / jab / dekat;
+  - pukulanmu: lurus sampai dari jarak jab, hook dan uppercut hanya dari dekat. Kalau tidak sampai, muncul "KEJAUHAN" atau "HOOK: MAJU DULU";
+  - pukulan bot: jalur sarung dihitung secara bentuk seperti tabel di bagian 3.
+- **Bot** (`packages/shared/src/bot.ts`, angka di `RULES.bot`):
+  - diam 1,2 sampai 2,6 detik, lalu tell 350 ms dan pukulan 150 ms;
+  - menjaga jarak 1,0 m: maju kalau kamu kabur, mundur kalau terlalu dekat;
+  - dari jarak jab hanya memukul lurus; dari dekat 40% lurus, 35% hook, 25% uppercut;
+  - menahan 35% pukulanmu saat dia sedang diam (damage × 0,2).
+- **Tell bot** (`apps/web/src/match/bot-pose.ts`): kepalan ditarik (lurus), siku membuka (hook), tangan dan badan turun (uppercut).
+- **Damage:** pukulanmu = damage dasar × power, × 1,5 kalau mendarat saat bot sedang tell atau memukul ("MENDARAT DULUAN!"), dan pukulan bot itu batal. Pukulan bot = damage dasar × 0,8, × 0,2 kalau guard-mu naik.
+- **Layar** (`apps/web/src/match/scene.ts`):
+  - kamera di mata dengan 70% penghalusan;
+  - sarung merahmu selalu digambar di depan, dengan animasi bantuan pukulan;
+  - layar bergetar dan tepinya merah saat kena;
+  - bar HP, jam, "baca %" (pukulan bot yang kamu hindari);
+  - peta ring dengan pita merah dan kuning, garis kotak lantai, titikmu berkedip putih di dekat batas;
+  - kamera kecil di pojok kiri bawah.
+- **Model petinju** dipisah ke `apps/web/src/avatar/boxer.ts`, dipakai oleh `/avatar` dan `/tanding`. Bot digerakkan dengan titik buatan (`applyPoints`), bukan kamera.
+- **Belum:** pilihan "kamera tetap", stamina dan guard pecah di tanding, beberapa ronde, knockdown, bot yang menghindar, dan main online.
+
+## 6. Yang perlu dibuat (urutan)
 
 1. **Layar persiapan jarak** (bagian 1): perkiraan jarak dari lebar bahu, cek rentang tangan, slip, dan langkah. Bisa dicoba sendiri.
 2. **Langkah maju-mundur** dari perubahan lebar bahu, dalam meter. Uji dengan rekaman.

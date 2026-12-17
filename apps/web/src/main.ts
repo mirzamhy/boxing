@@ -15,6 +15,8 @@ function mount(root: HTMLElement, route: Route): () => void {
       return mountPractice(root);
     case 'setup':
       return mountSetup(root);
+    case 'match':
+      return mountLazy(root, () => import('./pages/match').then((m) => m.mountMatch));
     case 'avatar':
       return mountLazy(root, () => import('./pages/avatar').then((m) => m.mountAvatar));
     case 'lobby':
