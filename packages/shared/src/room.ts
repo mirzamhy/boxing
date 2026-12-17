@@ -51,13 +51,29 @@ export function lateralFromNose(noseIx: number, distanceM: number): number {
   return (noseIx - 0.5) * distanceM * WIDTH_PER_M;
 }
 
+// Pengukur jarak yang tenang: lebar bahu terlebar dalam jendela pendek, lalu diperhalus.
+// Badan yang sesaat menyamping (memukul, menoleh) membuat bahu terlihat sempit dan jarak terbaca
+// terlalu jauh. Mengembalikan null sampai bahu pernah terbaca.
+export function createDistanceMeter(): (f: PoseFrame) => number | null {
+  let dist: number | null = null;
+  const widths: { t: number; s: number }[] = [];
+  return (f) => {
+    const s = dist2(f.j.lShoulder, f.j.rShoulder);
+    if (f.j.lShoulder.v >= R.minVisibility && f.j.rShoulder.v >= R.minVisibility && s > 0) {
+      widths.push({ t: f.t, s });
+      while (widths[0]!.t < f.t - R.widestMs) widths.shift();
+      const d = distanceFromShoulder(Math.max(...widths.map((w) => w.s)));
+      dist = dist === null ? d : dist + (d - dist) * R.smooth;
+    }
+    return dist;
+  };
+}
+
 export function createRoomCheck(): RoomCheck {
   let i = 0;
   let since: number | null = null;
   let dist: number | null = null;
-  // Lebar bahu terlebar dalam jendela pendek: badan yang sesaat menyamping (memukul, menoleh)
-  // membuat bahu terlihat sempit dan jarak terbaca terlalu jauh.
-  const widths: { t: number; s: number }[] = [];
+  const meter = createDistanceMeter();
   let zero: { x: number; y: number; s: number; d: number } | null = null;
   let sempit = false;
 
@@ -109,12 +125,7 @@ export function createRoomCheck(): RoomCheck {
       const step = ROOM_STEPS[i]!;
       const s = dist2(f.j.lShoulder, f.j.rShoulder);
       const body = f.j.lShoulder.v >= R.minVisibility && f.j.rShoulder.v >= R.minVisibility && s > 0;
-      if (body) {
-        widths.push({ t: f.t, s });
-        while (widths[0]!.t < f.t - R.widestMs) widths.shift();
-        const d = distanceFromShoulder(Math.max(...widths.map((w) => w.s)));
-        dist = dist === null ? d : dist + (d - dist) * R.smooth;
-      }
+      dist = meter(f);
       if (step === 'selesai') return { step, issue: null, hold: 1, distanceM: dist, result: result() };
       const issue = body ? issueOf(step, f, aspect, s) : 'tidakAda';
       if (issue) {

@@ -32,6 +32,35 @@ export const RULES = {
     minVisibility: 0.5,
     holdMs: { tinggi: 1000, jarak: 1500, tangan: 500, gerak: 200 },
   },
+  // Ring 1 lawan 1 dalam meter (docs/konsep-1v1.md bagian 2 dan 3).
+  ring: {
+    startGapM: 1.1, // jarak antar kepala di awal
+    jabMaxM: 1.2, // lebih jauh dari ini: zona jauh
+    closeMaxM: 0.8, // lebih dekat dari ini: zona dekat
+    minGapM: 0.6,
+    maxStepM: 0.4, // langkah maju atau mundur dari garis start
+    halfWidthM: 0.8,
+    headR: 0.1,
+    gloveR: 0.085,
+    reachM: { straight: 0.75, hook: 0.6, uppercut: 0.55 }, // dari bahu
+    sweepM: { straight: 0.3, hook: 0.35, uppercut: 0.35 }, // panjang jalur sarung sebelum sampai
+    shoulderBelowHeadM: 0.25,
+    shoulderHalfM: 0.19,
+    counter: 1.5, // pukulan yang mendarat saat lawan sedang bersiap memukul
+    missStamina: 10,
+    roundMs: 90_000,
+  },
+  bot: {
+    idleMinMs: 1200,
+    idleMaxMs: 2600,
+    tellMs: 350,
+    travelMs: 150,
+    holdMs: 110,
+    backMs: 200,
+    prefGapM: 1.0,
+    stepMPerS: 0.6,
+    blockChance: 0.35,
+  },
   punch: {
     historyMs: 300,
     straightExt: 0.9,
