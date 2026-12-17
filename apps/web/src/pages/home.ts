@@ -12,6 +12,7 @@ export function mountHome(root: HTMLElement): () => void {
       <nav class="actions" aria-label="Menu utama">
         <a class="btn btn-primary" href="/main" data-link>Main dengan teman</a>
         <a class="btn" href="/main" data-link>Cari lawan</a>
+        <a class="btn" href="/siap" data-link>Siapkan ruang main</a>
         <a class="btn" href="/latihan?dasar" data-link>Belajar dasar</a>
         <a class="btn" href="/latihan" data-link>Latihan 60 detik</a>
       </nav>

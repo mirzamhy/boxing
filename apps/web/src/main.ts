@@ -3,6 +3,7 @@ import './styles/base.css';
 import './styles/screens.css';
 import { mountHome } from './pages/home';
 import { mountPractice } from './pages/practice';
+import { mountSetup } from './pages/setup';
 import { mountSoon } from './pages/soon';
 import { startRouter, type Route } from './router';
 
@@ -12,6 +13,8 @@ function mount(root: HTMLElement, route: Route): () => void {
       return mountHome(root);
     case 'practice':
       return mountPractice(root);
+    case 'setup':
+      return mountSetup(root);
     case 'avatar':
       return mountLazy(root, () => import('./pages/avatar').then((m) => m.mountAvatar));
     case 'lobby':

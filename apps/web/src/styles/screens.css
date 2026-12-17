@@ -677,3 +677,120 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Persiapan ruang main: jarak, peta lantai, dan daftar langkah. */
+.setup-panel {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+.setup-dist {
+  display: grid;
+  padding: 12px 16px;
+  background: var(--surface);
+  border-radius: 4px;
+}
+
+.setup-dist span,
+.setup-dist small {
+  color: var(--muted);
+  font-size: var(--fs-14);
+}
+
+.setup-dist strong {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: var(--fs-40);
+}
+
+.setup-dist strong.ok {
+  color: var(--ok);
+}
+
+.setup-dist strong.warn {
+  color: var(--warn);
+}
+
+.floor {
+  width: 100%;
+  max-width: 220px;
+  justify-self: center;
+}
+
+.floor text {
+  fill: var(--muted);
+  font-size: 11px;
+}
+
+.floor-cam {
+  fill: var(--line);
+}
+
+.floor-box {
+  fill: rgba(59, 178, 115, 0.12);
+  stroke: var(--ok);
+  stroke-dasharray: 4 3;
+}
+
+.floor-start {
+  stroke: var(--ok);
+  stroke-width: 2;
+}
+
+#floor-me {
+  fill: var(--red);
+  transition: cx 100ms linear, cy 100ms linear;
+}
+
+.setup-steps {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.setup-steps li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  color: var(--muted);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.setup-steps li.now {
+  color: var(--canvas);
+  background: var(--surface);
+}
+
+.setup-steps li.done {
+  color: var(--ok);
+}
+
+.setup-steps li.done::after {
+  content: '✓';
+  margin-left: auto;
+}
+
+.setup-hold {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 3px;
+  background: var(--ok);
+  transform-origin: left;
+  transform: scaleX(var(--hold, 0));
+}
+
+.setup-done {
+  display: grid;
+  gap: 8px;
+}
+
+.setup-done p {
+  margin: 0;
+}

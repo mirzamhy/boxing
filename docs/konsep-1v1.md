@@ -1,6 +1,6 @@
 # Konsep match 1 lawan 1: layar, jarak berdiri, dan ruang gerak
 
-Status: konsep, belum dibuat. Melengkapi `docs/konsep-match.md` (baca tell).
+Status: bagian 1 (layar persiapan) sudah dibuat di halaman `/siap`. Bagian lain masih konsep. Melengkapi `docs/konsep-match.md` (baca tell).
 
 Tujuan: gerakan badan sungguhan punya arti sungguhan. Slip 23 cm benar-benar membuat sarung lawan lewat di samping kepala, maju selangkah benar-benar membuatmu masuk jarak pukul.
 
@@ -38,6 +38,19 @@ Tempel lakban di lantai: satu garis start di 2,0 m, dua garis pendek di 1,6 m da
 5. "Maju satu langkah, mundur satu langkah." Memastikan maju-mundur terbaca.
 
 Ruangan sempit (tidak bisa mundur 2,4 m): pilih **mode ruang sempit**, maju-mundur dimatikan dan jarak tetap di jarak jab.
+
+### Yang sudah dibuat (`/siap`)
+
+- Logika di `packages/shared/src/room.ts`, angka di `RULES.room`, tes di `packages/shared/test/room.test.ts`.
+- Halaman `apps/web/src/pages/setup.ts`. Coba dengan rekaman: `/siap?video=/local/latihan-12des.mp4`.
+- Setiap langkah harus ditahan: tinggi kamera 1 detik, jarak 1,5 detik, rentang tangan 0,5 detik, gerakan lain 0,2 detik.
+- Syarat tinggi kamera: hidung di antara 12% dan 40% tinggi gambar, dan kedua pinggul terlihat.
+- Rentang tangan: jarak kedua pergelangan minimal 3 S, dan keduanya masih di dalam gambar.
+- Slip dan merunduk: kepala bergeser 0,6 S dari posisi saat jarak tercatat. Maju dan mundur: jarak berubah 0,25 m.
+- Jarak memakai lebar bahu **terlebar dalam 0,5 detik terakhir**, lalu diperhalus. Badan yang sesaat menyamping (memukul, menoleh) membuat bahu terlihat sempit, dan tanpa ini jarak meloncat 1,4 sampai 4,6 m pada rekaman.
+- Hasil disimpan di `localStorage` kunci `jotos.ruang`: `{distanceM, sempit, waktu}`.
+- Perkiraan jarak menganggap sudut pandang kamera 70°. Kamera dengan sudut lebih lebar (misalnya 90°) akan membaca jarak lebih dekat dari aslinya. Belum ada pengaturan sudut kamera.
+- Belum dicoba dengan kamera langsung di jarak 2 m.
 
 ## 2. Ring bersama di dalam game
 

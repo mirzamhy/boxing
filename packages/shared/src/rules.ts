@@ -14,6 +14,24 @@ export const RULES = {
     graceMs: 700,
     neutralMax: 1.0,
   },
+  // Persiapan ruang main 1 lawan 1 (docs/konsep-1v1.md bagian 1). Jarak dalam meter.
+  room: {
+    shoulderM: 0.38, // lebar bahu orang dewasa (sendi ke sendi)
+    fovDeg: 70, // sudut pandang mendatar webcam laptop biasa
+    smooth: 0.2,
+    widestMs: 500,
+    startM: 2.0,
+    startTolM: 0.2,
+    stepM: 0.25,
+    noseTop: 0.12, // hidung di antara 12% dan 40% tinggi gambar
+    noseBottom: 0.4,
+    spreadS: 3.0,
+    frameMargin: 0.02,
+    slipS: 0.6,
+    duckS: 0.6,
+    minVisibility: 0.5,
+    holdMs: { tinggi: 1000, jarak: 1500, tangan: 500, gerak: 200 },
+  },
   punch: {
     historyMs: 300,
     straightExt: 0.9,
