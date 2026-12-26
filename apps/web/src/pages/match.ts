@@ -20,6 +20,8 @@ import { cameraErrorMessage, openCamera, stopCamera } from '../camera/camera';
 import { createPoseTracker, type PoseTracker } from '../camera/pose-tracker';
 import { KIND_LABEL, fitCanvas } from '../game/draw';
 import { drawSkeleton } from '../game/skeleton';
+import { playerGlove, type GlovePose } from '../match/player-glove';
+import { FALL_S } from '../match/react';
 import { createMatchScene, type MatchScene } from '../match/scene';
 
 // Tanding dari mata sendiri melawan bot (docs/konsep-1v1.md bagian 4).
@@ -34,6 +36,8 @@ const GLOVE_FRONT = 0.4;
 const PUNCH_IN_MS = 90;
 const PUNCH_HOLD_MS = 110;
 const PUNCH_OUT_MS = 200;
+// Hasil baru muncul setelah bot selesai jatuh, ditambah jeda sebentar.
+const KO_WAIT_MS = FALL_S * 1000 + 700;
 
 type Phase = 'loading' | 'calib' | 'countdown' | 'fight' | 'over';
 
@@ -91,6 +95,7 @@ export function mountMatch(root: HTMLElement): () => void {
   let stopped = false;
   let raf = 0;
   let lastVideoTime = -1;
+  let overTimer = 0;
 
   const calibFrames: PoseFrame[] = [];
   let calib: Calibration | null = null;
@@ -142,28 +147,15 @@ export function mountMatch(root: HTMLElement): () => void {
     guard = isGuard(f, calib);
   }
 
-  function gloves(now: number, botHead: V3): Record<Side, V3> {
-    const out = {} as Record<Side, V3>;
-    for (const side of ['left', 'right'] as const) {
+  function gloves(now: number, botHead: V3): Record<Side, GlovePose> {
+    const glove = (side: Side): GlovePose => {
       const w = wrist[side];
       const rest = { x: head.x + w.x * 1.3, y: head.y + Math.min(w.y, 0) * 0.8 - GLOVE_DROP, z: head.z - GLOVE_FRONT };
       const p = myPunch[side];
-      const k = p ? punchWeight(now - p.start) : 0;
-      if (k <= 0) {
-        out[side] = rest;
-        continue;
-      }
-      // Pukulan dibantu animasi: sarung menuju wajah lawan, sejauh jangkauan.
-      const reach = Math.min(head.z - botHead.z - 0.1, 0.7);
-      const hookSide = side === 'left' ? -1 : 1;
-      const tip = {
-        x: botHead.x * 0.6 + head.x * 0.4 + (p!.kind === 'hook' ? hookSide * 0.08 : 0),
-        y: botHead.y - (p!.kind === 'uppercut' ? 0.05 : 0.02),
-        z: head.z - Math.max(GLOVE_FRONT, reach),
-      };
-      out[side] = { x: rest.x + (tip.x - rest.x) * k, y: rest.y + (tip.y - rest.y) * k, z: rest.z + (tip.z - rest.z) * k };
-    }
-    return out;
+      const age = p ? now - p.start : 0;
+      return playerGlove(side, rest, head, botHead, p?.kind ?? null, p ? punchWeight(age) : 0, age > PUNCH_IN_MS);
+    };
+    return { left: glove('left'), right: glove('right') };
   }
 
   function myHits(f: PoseFrame, now: number): void {
@@ -184,7 +176,7 @@ export function mountMatch(root: HTMLElement): () => void {
       hpBot -= Math.round(dmg * 10) / 10;
       stats.landed += r.blocked ? 0 : 1;
       if (r.counter) stats.counters += 1;
-      if (!r.blocked) stage!.botHit();
+      if (!r.blocked) stage!.botHit({ damage: dmg, hand: e.hand, kind: e.kind });
       flash(r.counter ? 'MENDARAT DULUAN!' : r.blocked ? 'DITAHAN' : `${KIND_LABEL[e.kind]} KENA`, r.counter ? 'gold' : r.blocked ? 'warn' : 'ok');
       setHp();
     }
@@ -193,7 +185,7 @@ export function mountMatch(root: HTMLElement): () => void {
   function botTurn(now: number): void {
     if (!stage) return;
     for (const e of bot.update(now, head, stage.bot.noseY)) {
-      if (e.type === 'throw') stage.botPunch(e.hand, e.kind);
+      if (e.type === 'throw') stage.botPunch(e.hand, e.kind, e.path, head);
       if (e.type !== 'land' || phase !== 'fight') continue;
       stats.botThrown += 1;
       if (!e.hit) {
@@ -283,7 +275,10 @@ export function mountMatch(root: HTMLElement): () => void {
     $('#over-text').textContent =
       `Pukulanmu kena ${stats.landed} dari ${stats.thrown}, ${stats.counters} mendarat duluan. ` +
       `Pukulan bot: ${stats.dodged} kamu hindari, ${stats.blocked} kamu tahan, dari ${stats.botThrown}.`;
-    $('#over').hidden = false;
+    const show = () => ($('#over').hidden = false);
+    if (hpBot > 0) return void show();
+    stage!.botFall();
+    overTimer = window.setTimeout(show, KO_WAIT_MS);
   }
 
   function loop(t: number): void {
@@ -323,8 +318,8 @@ export function mountMatch(root: HTMLElement): () => void {
     }
     const bv = bot.view();
     stage.setBot(bv, t);
-    const botHead = { x: 0, y: stage.bot.noseY, z: bv.z };
-    stage.setPlayer(head, gloves(t, botHead));
+    // Sarung pemain mengejar kepala yang terlihat, termasuk saat bot terdorong.
+    stage.setPlayer(head, gloves(t, stage.botHead()));
     drawMap();
     stage.render();
   }
@@ -359,6 +354,7 @@ export function mountMatch(root: HTMLElement): () => void {
   return () => {
     stopped = true;
     cancelAnimationFrame(raf);
+    clearTimeout(overTimer);
     tracker?.close();
     stage?.dispose();
     if (stream) stopCamera(stream);

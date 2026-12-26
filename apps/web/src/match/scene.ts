@@ -1,23 +1,33 @@
 import * as THREE from 'three';
-import type { BotView, PunchKind, Side, V3 } from '@jotos/shared';
+import type { BotView, PunchKind, PunchPath, Side, V3 } from '@jotos/shared';
 import { createBoxer, type Boxer, type Corner } from '../avatar/boxer';
 import { createGlove } from '../avatar/glove';
-import { botDip, botPoints } from './bot-pose';
+import { contact, createBotMoves } from './bot-pose';
+import type { GlovePose } from './player-glove';
+import { createReaction, type Hit } from './react';
 
 // Adegan tanding dari mata sendiri (docs/konsep-1v1.md bagian 4).
 // Sumbu ring = sumbu Three.js: x = kanan pemain, y = atas, z = dari bot ke pemain.
 const EYE_ABOVE_NOSE = 0.03;
+const NOSE_AHEAD = 0.1; // meter dari tengah kepala ke hidung
 const CAMERA_SMOOTH = 0.3; // 70% diperhalus supaya tidak pusing
 const PITCH = THREE.MathUtils.degToRad(-7);
+const HANDS_DOWN = 0.9; // meter
+const PITCH_DOWN = THREE.MathUtils.degToRad(-38); // melihat lawan yang telentang
 
 export interface MatchScene {
   bot: Boxer;
   // Kepala pemain di ring dan posisi kedua sarungnya (dunia).
-  setPlayer(head: V3, gloves: Record<Side, V3>): void;
+  setPlayer(head: V3, gloves: Record<Side, GlovePose>): void;
   setBot(view: BotView, t: number): void;
-  botPunch(hand: Side, kind: PunchKind): void;
-  // Bot terkena: kepala tersentak sebentar.
-  botHit(): void;
+  // Bot melepas pukulan ke jalur dari aturan ring; head = kepala pemain saat itu.
+  botPunch(hand: Side, kind: PunchKind, path: PunchPath, head: V3): void;
+  // Bot terkena: kepala tersentak, dan terdorong mundur kalau pukulannya keras.
+  botHit(hit: Hit): void;
+  // Bot KO: jatuh telentang, dan pandangan pemain ikut turun.
+  botFall(): void;
+  // Kepala bot yang terlihat: ikut bergerak saat memukul, terdorong, dan jatuh (hanya tampilan).
+  botHead(): V3;
   shake(): void;
   render(): void;
   resize(w: number, h: number): void;
@@ -76,30 +86,31 @@ export async function createMatchScene(canvas: HTMLCanvasElement, botCorner: Cor
 
   const eye = new THREE.Vector3(0, bot.noseY + EYE_ABOVE_NOSE, 1.1);
   let shakeUntil = 0;
-  let jolt = 0;
+  const reaction = createReaction();
+  const moves = createBotMoves(bot.noseY);
+  const nose = bot.root.getObjectByName('Hidung')!;
 
   return {
     bot,
     setPlayer(head, g) {
       eye.lerp(new THREE.Vector3(head.x, head.y + EYE_ABOVE_NOSE, head.z), CAMERA_SMOOTH);
       for (const s of ['left', 'right'] as const) {
-        gloves[s].position.set(g[s].x, g[s].y, g[s].z);
-        // Sarung menghadap ke arah lawan.
-        gloves[s].lookAt(g[s].x * 0.5, g[s].y + 0.05, g[s].z - 1);
-        gloves[s].rotateY(Math.PI);
+        // Tangan turun saat melihat lawan di lantai, supaya tidak menutupinya.
+        gloves[s].position.copy(g[s].at);
+        gloves[s].position.y -= HANDS_DOWN * reaction.down();
+        gloves[s].quaternion.copy(g[s].turn);
       }
     },
     setBot(view, t) {
-      bot.applyPoints(botPoints(view, t), null);
-      jolt *= 0.85;
-      bot.root.position.set(Math.sin(t / 900) * 0.03, -botDip(view), view.z);
-      bot.root.rotation.set(-jolt * 0.06, 0, jolt * 0.03);
+      bot.root.position.z = view.z;
+      bot.applyBody(reaction.update(t, view.z, moves.pose(view, t), Math.sin(t / 900) * 0.03));
     },
-    botPunch(hand, kind) {
-      bot.punch(hand, kind);
-    },
-    botHit() {
-      jolt = 1;
+    botPunch: (hand, kind, path, head) => moves.aim(contact(kind, hand, path, head)),
+    botHit: (hit) => reaction.hit(hit),
+    botFall: () => reaction.fall(),
+    botHead() {
+      const p = nose.getWorldPosition(new THREE.Vector3());
+      return { x: p.x, y: p.y, z: p.z - NOSE_AHEAD };
     },
     shake() {
       shakeUntil = performance.now() + 220;
@@ -108,7 +119,7 @@ export async function createMatchScene(canvas: HTMLCanvasElement, botCorner: Cor
       camera.position.copy(eye);
       const left = shakeUntil - performance.now();
       if (left > 0) camera.position.add(new THREE.Vector3((Math.random() - 0.5) * 0.04, (Math.random() - 0.5) * 0.04, 0));
-      camera.rotation.set(PITCH, 0, 0);
+      camera.rotation.set(PITCH + (PITCH_DOWN - PITCH) * reaction.down(), 0, 0);
       renderer.autoClear = true;
       renderer.render(scene, camera);
       renderer.autoClear = false;
