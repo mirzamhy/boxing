@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { RawPose } from '../src/camera/pose-tracker';
-import { YAW_MAX, createPoseReader, shoulderLine, stepToward } from '../src/avatar/steady';
+import { SHOULDER, YAW_MAX, createPoseReader, handSeen, limitArm, shoulderLine, stepToward } from '../src/avatar/steady';
 
 const L = 11;
 const R = 12;
@@ -36,8 +36,53 @@ describe('pembaca pose avatar', () => {
   it('tidak memperbesar titik saat bahu tampak sangat sempit', () => {
     const read = createPoseReader();
     const normal = read(pose(0))![0]!.y;
-    const narrow = read(pose(0, 0.05))![0]!.y;
+    const narrow = read(pose(0, 0.55))![0]!.y;
     expect(narrow / normal).toBeLessThan(2);
+  });
+
+  it('melewati kerangka yang menyangkut di muka, tapi menerima pemain yang mundur jauh', () => {
+    const read = createPoseReader();
+    read(pose(0));
+    expect(read(pose(0, 0.3))).toBeNull();
+    let now = null;
+    for (let i = 0; i < 40; i++) now = read(pose(0, 0.3));
+    expect(now).not.toBeNull();
+    const low = pose(0);
+    low.img[0]!.y = 0.52; // hidung di bawah bahu
+    expect(createPoseReader()(low)).toBeNull();
+  });
+});
+
+describe('batas gerak lengan', () => {
+  const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).normalize();
+  const limited = (u: THREE.Vector3, f: THREE.Vector3) => (limitArm(u, f), [u, f] as const);
+
+  it('membiarkan guard, jab, dan hook', () => {
+    for (const [u, f] of [[v(0.2, -0.9, 0.3), v(-0.2, 0.8, 0.5)], [v(-0.2, 0.08, 1), v(-0.15, 0.05, 1)], [v(0.75, 0.05, 0.65), v(-1, 0.05, 0.3)]] as const) {
+      const [a, b] = limited(u.clone(), f.clone());
+      expect(a.distanceTo(u)).toBeLessThan(1e-6);
+      expect(b.distanceTo(f)).toBeLessThan(0.03); // hook pas di batas putar dalam, bergeser 1 derajat
+    }
+  });
+
+  it('tidak membiarkan lengan terpelintir atau jauh ke belakang badan', () => {
+    const [, hang] = limited(v(1, 0, 0), v(0, -1, 0)); // siku setinggi bahu, tangan menggantung
+    expect(Math.asin(-hang.y)).toBeCloseTo(deg(SHOULDER.in), 5);
+    const [, up] = limited(v(1, 0, 0), v(0, 0.5, -1)); // tangan di belakang kepala
+    expect(up.z).toBeGreaterThan(-1e-6);
+    expect(Math.asin(-limited(v(0.3, 0, -1), v(0, 1, 0))[0].z)).toBeCloseTo(deg(SHOULDER.side), 5);
+    expect(Math.asin(-limited(v(0, -0.1, -1), v(0, 0, 1))[0].z)).toBeLessThanOrEqual(deg(SHOULDER.back) + 1e-6);
+  });
+});
+
+describe('tangan yang terlihat', () => {
+  it('ragu saat tidak terlihat, tapi mengikuti tangan yang turun keluar gambar', () => {
+    const p = pose(0);
+    p.img[15]!.visibility = 0.2;
+    expect(handSeen(p, 'left')).toBe(0);
+    expect(handSeen(p, 'right')).toBe(1);
+    p.img[15]!.y = 1.1;
+    expect(handSeen(p, 'left')).toBe(1);
   });
 });
 

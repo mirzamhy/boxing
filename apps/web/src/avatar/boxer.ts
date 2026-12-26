@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import type { PunchKind, Side } from '@jotos/shared';
+import { RULES, type PunchKind, type Side } from '@jotos/shared';
 import type { RawPose } from '../camera/pose-tracker';
-import { createPoseReader, shoulderLine, stepToward } from './steady';
+import { createPoseReader, handSeen, limitArm, shoulderLine, stepToward } from './steady';
 
 // Model petinju: tulang bernama Mixamo digerakkan langsung dari titik MediaPipe atau dari pose buatan (bot).
 // Modelnya manekin pria semi realistis dari 3d-studio-lab (models/manekin/petinju/buat_petinju.py).
@@ -26,6 +26,7 @@ const ARM_DEPTH_GAIN = 1.6;
 // Hidung selalu sedikit di bawah garis telinga; tanpa koreksi kepala tampak menunduk.
 const HEAD_PITCH_FIX = THREE.MathUtils.degToRad(-18);
 const SMOOTH = 0.5;
+const LOST_KEEP = 0.7; // sisa keyakinan per frame saat badan salah baca: habis dalam sekitar setengah detik
 // Batas supaya tebakan yang meleset tidak membuat pose mustahil untuk tinju.
 const HEAD_MAX = THREE.MathUtils.degToRad(35);
 const HAND_MIN_FRONT = 0.05; // meter: kepalan selalu di depan bahu
@@ -39,8 +40,19 @@ const ROLL = 0.5;
 // Selangka ikut naik dan maju saat lengan diangkat, sama dengan rangka manekin (3d-studio-lab models/manekin/pose.py). Derajat.
 const COLLAR = { from: 35, to: 180, up: 20, forward: 12, back: 8 };
 const ELBOW_MIN = 38; // derajat: lengan bawah menempel lengan atas
+const SETTLE = 5; // ulangan supaya kepalan lepas dari badan dan dari kepalan satunya
+const ELBOW_OPEN = 172; // derajat: siku paling lurus
 const GLOVE_GAP = 0.2; // meter antara pusat dua sarung supaya tidak bertabrakan
 const GLOVE_AHEAD = 0.1; // meter dari pergelangan ke pusat sarung
+const GLOVE_LINE = [0.02, 0.13] as const; // garis tengah sarung dari pergelangan (sarungnya -0,025 sampai 0,218 m)
+// Lengan avatar tidak masuk badan: setengah lebar dan tebal dada model, lalu jari-jari lengan bawah (meter).
+const CHEST = { x: 0.195, z: 0.135 };
+const FOREARM_R = 0.05;
+const HEAD_CLEAR = RULES.ring.headR + RULES.ring.gloveR;
+const NOSE_AHEAD = 0.09; // meter dari pusat kepala ke ujung hidung
+// Tangan yang tidak terlihat kamera kembali ke guard: letak sarung dari hidung, sama dengan sarung belakang bot.
+const GUARD_FIST = new THREE.Vector3(0.12, -0.1, 0.14);
+const GUARD_POLE = new THREE.Vector3(0.3, -1, -0.1);
 const LEG_REACH = 0.9995; // kaki tidak pernah ditarik lebih panjang dari tulangnya
 const HEEL_BACK = 0.068; // meter dari pergelangan ke titik tumpu tumit
 
@@ -102,7 +114,8 @@ export interface Boxer {
   update(pose: RawPose | null, shift: { x: number; y: number } | null): void;
   // Titik ruang badan (meter, pusat di tengah bahu, +X = kiri petinju, +Y atas, +Z depan),
   // diurutkan seperti 33 titik MediaPipe.
-  applyPoints(p: THREE.Vector3[], shift: { x: number; y: number } | null): void;
+  // seen: seberapa yakin letak tiap tangan (0 sampai 1).
+  applyPoints(p: THREE.Vector3[], shift: { x: number; y: number } | null, seen?: Record<Side, number>): void;
   // Seluruh badan dari pose buatan (bot).
   applyBody(body: BodyPose): void;
   // Pukulan: lengan itu dibantu animasi sampai lurus.
@@ -231,6 +244,13 @@ export async function createBoxer(scene: THREE.Scene, corner: Corner): Promise<B
     setWorld(a.collar, torso.clone().multiply(turn(0, 1, 0, -s * ahead)).multiply(turn(0, 0, 1, s * up)).multiply(a.bindShoulder));
   }
 
+  // Arah tangan yang boleh terhadap lengan bawah.
+  function bentHand(f: THREE.Vector3, h: THREE.Vector3): THREE.Vector3 {
+    const bend = h.angleTo(f);
+    if (bend <= WRIST_MAX) return h;
+    return f.clone().lerp(h, Math.sin(WRIST_MAX) / (Math.sin(WRIST_MAX) + Math.sin(bend - WRIST_MAX))).normalize();
+  }
+
   // Satu lengan dari arah lengan atas (u), lengan bawah (f), kepalan (h), dan sisi ibu jari.
   function poseArm(a: Arm, torso: THREE.Quaternion, u: THREE.Vector3, f: THREE.Vector3, h: THREE.Vector3, thumb: THREE.Vector3): void {
     if (Math.min(u.lengthSq(), f.lengthSq(), h.lengthSq()) < 1e-8) return;
@@ -240,8 +260,7 @@ export async function createBoxer(scene: THREE.Scene, corner: Corner): Promise<B
     const from = a.armAxis.clone().applyQuaternion(torso);
     const rest = a.hinge.clone().applyQuaternion(torso).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(from, u));
     const hinge = new THREE.Vector3().crossVectors(u, f).addScaledVector(rest, HINGE_REST);
-    const bend = h.angleTo(f);
-    if (bend > WRIST_MAX) h = f.clone().lerp(h, Math.sin(WRIST_MAX) / (Math.sin(WRIST_MAX) + Math.sin(bend - WRIST_MAX))).normalize();
+    h = bentHand(f, h);
     const along = (x: THREE.Vector3, y: THREE.Vector3) => basis(x.clone().addScaledVector(y, -x.dot(y)), y);
     setWorld(a.arm, along(hinge, u));
     setWorld(a.fore, along(hinge, f));
@@ -263,7 +282,7 @@ export async function createBoxer(scene: THREE.Scene, corner: Corner): Promise<B
   const span = (a: Arm, deg: number) => Math.sqrt(a.upper ** 2 + a.fist ** 2 - 2 * a.upper * a.fist * Math.cos(THREE.MathUtils.degToRad(deg)));
 
   // Arah lengan atas dan bawah supaya sarung sampai di fist; selangka langsung ikut.
-  function reachFor(a: Arm, arm: ArmPose, fist: THREE.Vector3, torso: THREE.Quaternion) {
+  function reachFor(a: Arm, arm: Pick<ArmPose, 'pole' | 'maxElbow'>, fist: THREE.Vector3, torso: THREE.Quaternion) {
     const shoulder = a.arm.getWorldPosition(new THREE.Vector3());
     const line = fist.clone().sub(shoulder);
     const d = THREE.MathUtils.clamp(line.length(), span(a, ELBOW_MIN), span(a, arm.maxElbow));
@@ -340,6 +359,8 @@ export async function createBoxer(scene: THREE.Scene, corner: Corner): Promise<B
   }
 
   let smooth: THREE.Vector3[] | null = null;
+  let last: THREE.Vector3[] | null = null; // titik terakhir yang terbaca benar
+  const sure: Record<Side, number> = { left: 1, right: 1 };
   const punches: Partial<Record<Side, { kind: PunchKind; start: number }>> = {};
   const base = root.position.clone();
   const hipsRest = B.hips.position.clone();
@@ -354,11 +375,17 @@ export async function createBoxer(scene: THREE.Scene, corner: Corner): Promise<B
     root,
     noseY,
     update(pose, shift) {
-      if (!pose || pose.img.length < 25 || pose.world.length < 25) return;
-      const now = read(pose);
-      if (now) boxer.applyPoints(now, shift);
+      const whole = pose !== null && pose.img.length >= 25 && pose.world.length >= 25;
+      const now = whole ? read(pose) : null;
+      if (!now) {
+        // Salah baca sekejap: tahan pose terakhir. Kalau berlanjut, kedua tangan pelan-pelan kembali ke guard.
+        if (last) boxer.applyPoints(last, shift, { left: sure.left * LOST_KEEP, right: sure.right * LOST_KEEP });
+        return;
+      }
+      last = now;
+      boxer.applyPoints(now, shift, { left: handSeen(pose!, 'left'), right: handSeen(pose!, 'right') });
     },
-    applyPoints(now, shift) {
+    applyPoints(now, shift, seen = { left: 1, right: 1 }) {
       // Satu angka rusak (NaN) akan terbawa terus oleh penghalusan, jadi frame seperti itu dilewati.
       if (!now.every((q) => Number.isFinite(q.x + q.y + q.z))) return;
       smooth = smooth ? smooth.map((s, i) => s.lerp(now[i]!, SMOOTH)) : now;
@@ -404,7 +431,10 @@ export async function createBoxer(scene: THREE.Scene, corner: Corner): Promise<B
         pose.normalize().applyQuaternion(torso);
         return tracked.clone().normalize().lerp(pose, w);
       };
-      for (const a of arms) {
+      const inverse = torso.clone().invert();
+      const noseAt = nose.getWorldPosition(new THREE.Vector3());
+      const skull = noseAt.clone().sub(new THREE.Vector3(0, 0, NOSE_AHEAD).applyQuaternion(head));
+      const plans = arms.map((a) => {
         const s = a.side;
         const L = s === 'left';
         const [sh, el, wr, ix, pk] = L
@@ -417,11 +447,95 @@ export async function createBoxer(scene: THREE.Scene, corner: Corner): Promise<B
         const inward = L ? -1 : 1;
         const thumb = new THREE.Vector3(inward, 0, -1);
         if (punches[s]?.kind === 'uppercut') thumb.lerp(new THREE.Vector3(-inward, 0, 0), weight(s));
-        const upper = blend(s, 'upper', seg(sh, el));
-        const fore = blend(s, 'fore', seg(el, wr));
+        thumb.applyQuaternion(torso);
+
+        // Tangan yang hilang dari kamera kembali ke guard, bukan ke tebakan kamera.
+        const out = (v: THREE.Vector3) => new THREE.Vector3(L ? v.x : -v.x, v.y, v.z).applyQuaternion(torso);
+        const guard = reachFor(a, { pole: out(GUARD_POLE), maxElbow: ELBOW_OPEN }, noseAt.clone().add(out(GUARD_FIST)), torso);
+        sure[s] += (seen[s] - sure[s]) * SMOOTH;
+        const upper = blend(s, 'upper', guard.upper.lerp(seg(sh, el).normalize(), sure[s]));
+        const fore = blend(s, 'fore', guard.fore.lerp(seg(el, wr).normalize(), sure[s]));
+        for (const v of [upper, fore]) v.applyQuaternion(inverse).setX(L ? v.x : -v.x);
+        limitArm(upper, fore);
+        for (const v of [upper, fore]) v.setX(L ? v.x : -v.x).applyQuaternion(torso);
+        handDir.lerp(fore, 1 - sure[s]);
+
         poseCollar(a, torso, upper);
-        poseArm(a, torso, upper, fore, handDir, thumb.applyQuaternion(torso));
+        const fist = a.arm.getWorldPosition(new THREE.Vector3()).addScaledVector(upper, a.upper).addScaledVector(fore, a.fist);
+        return { a, upper, fore, handDir, thumb, fist };
+      });
+
+      // Kepalan keluar dari dada dan kepala, lalu kedua sarung saling memberi tempat. Tiap geseran mengubah
+      // arah lengan bawah, jadi diulang beberapa kali.
+      const mid = plans[0]!.a.collar.getWorldPosition(new THREE.Vector3()).add(plans[1]!.a.collar.getWorldPosition(new THREE.Vector3())).multiplyScalar(0.5);
+      const across = new THREE.Vector3(1, 0, 0).applyQuaternion(torso);
+      // Tangan yang sedang memukul tidak digeser oleh tangan satunya.
+      const [wl, wr] = [1 - weight('left'), 1 - weight('right')];
+      const [near, far] = [new THREE.Vector3(), new THREE.Vector3()];
+      const gloves = plans.map(() => new THREE.Line3());
+      const fores = plans.map(() => new THREE.Line3());
+      const clearOfChest = (at: THREE.Vector3, r: number): THREE.Vector3 => {
+        const [w, d] = [CHEST.x + r, CHEST.z + r];
+        at.sub(mid).applyQuaternion(inverse);
+        if (at.y < 0 && Math.hypot(at.x / w, at.z / d) < 1) {
+          at.z = Math.max(at.z, 0.02);
+          const k = 1 / Math.max(0.05, Math.hypot(at.x / w, at.z / d));
+          if (k > 1) at.set(at.x * k, at.y, at.z * k);
+        }
+        return at.applyQuaternion(torso).add(mid);
+      };
+      const clearOfBody = (at: THREE.Vector3): THREE.Vector3 => {
+        clearOfChest(at, RULES.ring.gloveR);
+        const away = at.clone().sub(skull);
+        return away.length() < HEAD_CLEAR ? at.copy(skull).addScaledVector(away.normalize(), HEAD_CLEAR) : at;
+      };
+      for (let i = 0; i < SETTLE; i++) {
+        plans.forEach((p, k) => {
+          const h = bentHand(p.fore.normalize(), p.handDir.normalize());
+          const wrist = p.fist.clone().addScaledVector(p.fore, -GLOVE_AHEAD);
+          const line = gloves[k]!.set(wrist.clone().addScaledVector(h, GLOVE_LINE[0]), wrist.addScaledVector(h, GLOVE_LINE[1]));
+          for (const end of [line.start, line.end]) {
+            const move = clearOfBody(end.clone()).sub(end);
+            for (const v of [p.fist, line.start, line.end]) v.add(move);
+          }
+          const from = p.fist.clone().addScaledVector(p.fore, -GLOVE_AHEAD);
+          fores[k]!.set(from.clone().addScaledVector(p.fore, GLOVE_AHEAD - p.a.fist), from);
+        });
+        gloves[0]!.distanceSqToLine3(gloves[1]!, near, far);
+        const between = near.sub(far);
+        const x = between.dot(across);
+        const rest = GLOVE_GAP ** 2 - between.addScaledVector(across, -x).lengthSq();
+        const apart = rest > 0 ? Math.sqrt(rest) - x : 0;
+        // Di luar pukulan, lengan kiri dan kanan tidak menyilang.
+        const order = (GLOVE_GAP / 2) * Math.min(wl, wr) - plans[0]!.fist.clone().sub(plans[1]!.fist).dot(across);
+        const share = Math.max(wl + wr, 1e-3);
+        const push = Math.max(0, apart, order) / share;
+        plans[0]!.fist.addScaledVector(across, push * wl);
+        plans[1]!.fist.addScaledVector(across, -push * wr);
+        // Sarung yang menyentuh lengan bawah lawannya menjauh lewat jalan terpendek.
+        for (const [l, r] of [[gloves[0]!, fores[1]!], [fores[0]!, gloves[1]!]] as const) {
+          l.distanceSqToLine3(r, near, far);
+          const away = near.sub(far);
+          const short = RULES.ring.gloveR + FOREARM_R - away.length();
+          if (short <= 0) continue;
+          away.normalize();
+          plans[0]!.fist.addScaledVector(away, (short * wl) / share);
+          plans[1]!.fist.addScaledVector(away, (-short * wr) / share);
+        }
+        for (const p of plans) {
+          // Siku yang masuk badan diputar keluar tanpa memindahkan kepalan.
+          const shoulder = p.a.arm.getWorldPosition(new THREE.Vector3());
+          const elbow = clearOfChest(shoulder.clone().addScaledVector(p.upper.normalize(), p.a.upper), FOREARM_R).sub(shoulder);
+          const arm = { pole: elbow.normalize().add(new THREE.Vector3(0, -0.1, 0)), maxElbow: ELBOW_OPEN };
+          const goal = reachFor(p.a, arm, p.fist, torso);
+          // Pergelangan ikut lengan bawah yang baru.
+          p.handDir.normalize().applyQuaternion(new THREE.Quaternion().setFromUnitVectors(p.fore.normalize(), goal.fore));
+          p.upper.copy(goal.upper);
+          p.fore.copy(goal.fore);
+          p.fist.copy(p.a.arm.getWorldPosition(new THREE.Vector3())).addScaledVector(p.upper, p.a.upper).addScaledVector(p.fore, p.a.fist);
+        }
       }
+      for (const p of plans) poseArm(p.a, torso, p.upper, p.fore, p.handDir, p.thumb);
 
       if (shift) {
         // Kanan pemain = -X avatar. Turun di gambar = turun di dunia.
