@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { BotView, PunchKind, Side, V3 } from '@jotos/shared';
-import { createBoxer, type Boxer } from '../avatar/boxer';
+import { createBoxer, type Boxer, type Corner } from '../avatar/boxer';
 import { botDip, botPoints } from './bot-pose';
 
 // Adegan tanding dari mata sendiri (docs/konsep-1v1.md bagian 4).
@@ -47,7 +47,7 @@ function glove(color: string): THREE.Group {
   return g;
 }
 
-export async function createMatchScene(canvas: HTMLCanvasElement, botUrl: string): Promise<MatchScene> {
+export async function createMatchScene(canvas: HTMLCanvasElement, botCorner: Corner): Promise<MatchScene> {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -90,7 +90,7 @@ export async function createMatchScene(canvas: HTMLCanvasElement, botUrl: string
     }
   });
 
-  const bot = await createBoxer(scene, botUrl);
+  const bot = await createBoxer(scene, botCorner);
   const gloves = { left: glove('#D7263D'), right: glove('#D7263D') };
   scene.add(gloves.left, gloves.right);
 

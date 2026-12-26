@@ -24,7 +24,6 @@ import { createMatchScene, type MatchScene } from '../match/scene';
 
 // Tanding dari mata sendiri melawan bot (docs/konsep-1v1.md bagian 4).
 // ?video=/local/x.mp4 memakai rekaman.
-const BOT_MODEL = '/models/petinju-biru.glb';
 const G = RULES.ring;
 const S_M = RULES.room.shoulderM; // satu lebar bahu dalam meter
 const CALIB_FRAMES = 30;
@@ -332,7 +331,7 @@ export function mountMatch(root: HTMLElement): () => void {
 
   (async () => {
     try {
-      [stage, tracker] = await Promise.all([createMatchScene(view, BOT_MODEL), createPoseTracker()]);
+      [stage, tracker] = await Promise.all([createMatchScene(view, 'biru'), createPoseTracker()]);
       if (stopped) return;
       head.y = stage.bot.noseY;
       if (video) {

@@ -7,8 +7,6 @@ import { drawSkeleton } from '../game/skeleton';
 
 // Halaman percobaan: kamera atau rekaman di kiri, avatar 3D yang meniru gerakan di kanan.
 // ?video=/local/x.mp4 memakai rekaman, tanpa itu memakai kamera.
-// Model petinju dari repo survivor (scripts/build_boxer.py): sudut merah dan sudut biru.
-const MODELS = { merah: '/models/petinju-merah.glb', biru: '/models/petinju-biru.glb' } as const;
 const BASELINE_FRAMES = 20;
 // Titik tengah pelan-pelan mengikuti pemain (sekitar 3 detik), jadi slip cepat terlihat
 // tapi berdiri di tempat lain tidak membuat avatar keluar ring.
@@ -148,7 +146,7 @@ export function mountAvatar(root: HTMLElement): () => void {
   (async () => {
     try {
       msg.textContent = 'Memuat model 3D dan pendeteksi gerak…';
-      [avatar, tracker] = await Promise.all([createAvatar(avatarCanvas, MODELS[corner]), createPoseTracker()]);
+      [avatar, tracker] = await Promise.all([createAvatar(avatarCanvas, corner), createPoseTracker()]);
       if (stopped) return;
       setAngle();
       if (video) {

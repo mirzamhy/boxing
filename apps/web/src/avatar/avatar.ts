@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { PunchKind, Side } from '@jotos/shared';
-import { createBoxer } from './boxer';
+import { createBoxer, type Corner } from './boxer';
 import type { RawPose } from '../camera/pose-tracker';
 
 // Avatar percobaan: tulang Mixamo digerakkan langsung dari titik dunia MediaPipe.
@@ -18,7 +18,7 @@ export interface Avatar {
   dispose(): void;
 }
 
-export async function createAvatar(canvas: HTMLCanvasElement, url: string): Promise<Avatar> {
+export async function createAvatar(canvas: HTMLCanvasElement, corner: Corner): Promise<Avatar> {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -50,7 +50,7 @@ export async function createAvatar(canvas: HTMLCanvasElement, url: string): Prom
     scene.add(rope);
   }
 
-  const boxer = await createBoxer(scene, url);
+  const boxer = await createBoxer(scene, corner);
 
   return {
     update(pose, shift) {
