@@ -36,8 +36,10 @@ const HINGE_REST = 0.25;
 // Bagian puntiran lengan yang diikuti tulang bantu, sama dengan rangka manekin (3d-studio-lab models/manekin/rig.py).
 const TWIST = { ArmSwing: 0.08, ArmTwist: 0.54, UpLegHalf: 0.15, UpLegSwing: 0.38 } as const;
 const ROLL = 0.5;
+// Selangka ikut naik dan maju saat lengan diangkat, sama dengan rangka manekin (3d-studio-lab models/manekin/pose.py). Derajat.
+const COLLAR = { from: 35, to: 180, up: 20, forward: 12, back: 8 };
 const ELBOW_MIN = 38; // derajat: lengan bawah menempel lengan atas
-const GLOVE_GAP = 0.19; // meter antara pusat dua sarung supaya tidak bertabrakan
+const GLOVE_GAP = 0.2; // meter antara pusat dua sarung supaya tidak bertabrakan
 const GLOVE_AHEAD = 0.1; // meter dari pergelangan ke pusat sarung
 const LEG_REACH = 0.9995; // kaki tidak pernah ditarik lebih panjang dari tulangnya
 const HEEL_BACK = 0.068; // meter dari pergelangan ke titik tumpu tumit
@@ -170,7 +172,7 @@ export async function createBoxer(scene: THREE.Scene, corner: Corner): Promise<B
       side,
       ...main,
       bindArm: bind(main.arm), bindFore: bind(main.fore), bindHand: bind(main.hand),
-      bindShoulder: bind(main.arm.parent!),
+      collar: main.arm.parent!, bindShoulder: bind(main.arm.parent!),
       armAxis: axis(main.arm, Y), foreAxis: axis(main.fore, Y), hinge: axis(main.arm, new THREE.Vector3(1, 0, 0)),
       upper: main.arm.getWorldPosition(new THREE.Vector3()).distanceTo(main.fore.getWorldPosition(new THREE.Vector3())),
       fist: main.fore.getWorldPosition(new THREE.Vector3()).distanceTo(main.hand.getWorldPosition(new THREE.Vector3())) + GLOVE_AHEAD,
@@ -218,6 +220,17 @@ export async function createBoxer(scene: THREE.Scene, corner: Corner): Promise<B
     return now(parent, bindParent).invert().multiply(now(child, bindChild));
   }
 
+  // Selangka mengikuti arah lengan atas (u, dunia), jadi bahu tetap bulat dan ketiak tidak melar saat lengan terangkat.
+  function poseCollar(a: Arm, torso: THREE.Quaternion, u: THREE.Vector3): void {
+    const d = u.clone().normalize().applyQuaternion(torso.clone().invert());
+    const s = a.side === 'left' ? 1 : -1;
+    const lift = THREE.MathUtils.radToDeg(Math.acos(THREE.MathUtils.clamp(-d.y, -1, 1)));
+    const up = COLLAR.up * THREE.MathUtils.smoothstep(lift, COLLAR.from, COLLAR.to);
+    const ahead = COLLAR.forward * THREE.MathUtils.smoothstep(d.z, 0, 1) - COLLAR.back * THREE.MathUtils.smoothstep(-d.z, 0, 1);
+    const turn = (x: number, y: number, z: number, deg: number) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(x, y, z), THREE.MathUtils.degToRad(deg));
+    setWorld(a.collar, torso.clone().multiply(turn(0, 1, 0, -s * ahead)).multiply(turn(0, 0, 1, s * up)).multiply(a.bindShoulder));
+  }
+
   // Satu lengan dari arah lengan atas (u), lengan bawah (f), kepalan (h), dan sisi ibu jari.
   function poseArm(a: Arm, torso: THREE.Quaternion, u: THREE.Vector3, f: THREE.Vector3, h: THREE.Vector3, thumb: THREE.Vector3): void {
     if (Math.min(u.lengthSq(), f.lengthSq(), h.lengthSq()) < 1e-8) return;
@@ -244,6 +257,24 @@ export async function createBoxer(scene: THREE.Scene, corner: Corner): Promise<B
     const w = swingTwist(turned(a.hand, a.bindHand, a.fore, a.bindFore).invert(), a.foreAxis);
     put(a.foreTwist, spin(a.foreAxis, -ROLL * w.twist));
     put(a.wrist, spin(a.foreAxis, -0.5 * (1 + ROLL) * w.twist).multiply(half(w.swing.clone().invert())));
+  }
+
+  // Panjang bahu ke sarung untuk sudut siku tertentu.
+  const span = (a: Arm, deg: number) => Math.sqrt(a.upper ** 2 + a.fist ** 2 - 2 * a.upper * a.fist * Math.cos(THREE.MathUtils.degToRad(deg)));
+
+  // Arah lengan atas dan bawah supaya sarung sampai di fist; selangka langsung ikut.
+  function reachFor(a: Arm, arm: ArmPose, fist: THREE.Vector3, torso: THREE.Quaternion) {
+    const shoulder = a.arm.getWorldPosition(new THREE.Vector3());
+    const line = fist.clone().sub(shoulder);
+    const d = THREE.MathUtils.clamp(line.length(), span(a, ELBOW_MIN), span(a, arm.maxElbow));
+    line.normalize();
+    const pole = arm.pole.clone().addScaledVector(line, -arm.pole.dot(line)).normalize();
+    const along = (d * d + a.upper ** 2 - a.fist ** 2) / (2 * d);
+    const bend = Math.sqrt(Math.max(0, a.upper ** 2 - along * along));
+    const upper = line.clone().multiplyScalar(along).addScaledVector(pole, bend).divideScalar(a.upper);
+    const fore = line.clone().multiplyScalar(d).addScaledVector(upper, -a.upper).normalize();
+    poseCollar(a, torso, upper);
+    return { shoulder, upper, fore };
   }
 
   const read = createPoseReader();
@@ -388,6 +419,7 @@ export async function createBoxer(scene: THREE.Scene, corner: Corner): Promise<B
         if (punches[s]?.kind === 'uppercut') thumb.lerp(new THREE.Vector3(-inward, 0, 0), weight(s));
         const upper = blend(s, 'upper', seg(sh, el));
         const fore = blend(s, 'fore', seg(el, wr));
+        poseCollar(a, torso, upper);
         poseArm(a, torso, upper, fore, handDir, thumb.applyQuaternion(torso));
       }
 
@@ -407,12 +439,12 @@ export async function createBoxer(scene: THREE.Scene, corner: Corner): Promise<B
       setWorld(B.neck, body.chestTurn.clone().slerp(body.headTurn, 0.5).multiply(restWorld.get(B.neck)!));
       setWorld(B.head, body.headTurn.clone().multiply(restWorld.get(B.head)!));
 
-      // Panjang bahu ke sarung untuk sudut siku tertentu.
-      const span = (a: Arm, deg: number) => Math.sqrt(a.upper ** 2 + a.fist ** 2 - 2 * a.upper * a.fist * Math.cos(THREE.MathUtils.degToRad(deg)));
       const at = (o: THREE.Object3D) => o.getWorldPosition(new THREE.Vector3());
       for (const a of arms) {
         const brace = body.arms[a.side].brace;
         if (!brace || brace.weight <= 0) continue;
+        reachFor(a, body.arms[a.side], brace.goal, body.chestTurn);
+        reachFor(a, body.arms[a.side], brace.goal, body.chestTurn);
         const line = brace.goal.clone().sub(at(a.arm));
         const flat = Math.sqrt(Math.max(0, span(a, brace.elbow) ** 2 - line.x ** 2 - line.y ** 2));
         B.hips.position.z += THREE.MathUtils.clamp(line.z - flat, -brace.max, brace.max) * brace.weight;
@@ -426,7 +458,6 @@ export async function createBoxer(scene: THREE.Scene, corner: Corner): Promise<B
       let busy: THREE.Line3 | null = null;
       for (const a of [...arms].sort((x, y) => +!body.arms[x.side].brace - +!body.arms[y.side].brace)) {
         const arm = body.arms[a.side];
-        const shoulder = a.arm.getWorldPosition(new THREE.Vector3());
         const fist = arm.fist(head);
         if (busy) {
           const away = fist.clone().sub(busy.closestPointToPoint(fist, true, new THREE.Vector3()));
@@ -434,14 +465,9 @@ export async function createBoxer(scene: THREE.Scene, corner: Corner): Promise<B
           const side = GLOVE_GAP ** 2 - away.y ** 2 - away.z ** 2;
           if (side > 0) fist.x += o * Math.max(0, Math.sqrt(side) - away.x * o);
         }
-        const line = fist.sub(shoulder);
-        const d = THREE.MathUtils.clamp(line.length(), span(a, ELBOW_MIN), span(a, arm.maxElbow));
-        line.normalize();
-        const pole = arm.pole.clone().addScaledVector(line, -arm.pole.dot(line)).normalize();
-        const along = (d * d + a.upper ** 2 - a.fist ** 2) / (2 * d);
-        const bend = Math.sqrt(Math.max(0, a.upper ** 2 - along * along));
-        const upper = line.clone().multiplyScalar(along).addScaledVector(pole, bend).divideScalar(a.upper);
-        const fore = line.clone().multiplyScalar(d).addScaledVector(upper, -a.upper).normalize();
+        // Selangka menggeser bahu, jadi siku dicari lagi dari letak bahu yang baru.
+        reachFor(a, arm, fist, body.chestTurn);
+        const { shoulder, upper, fore } = reachFor(a, arm, fist, body.chestTurn);
         if (arm.brace) {
           const elbow = shoulder.clone().addScaledVector(upper, a.upper);
           busy = new THREE.Line3(elbow, elbow.clone().addScaledVector(fore, a.fist));
@@ -454,6 +480,7 @@ export async function createBoxer(scene: THREE.Scene, corner: Corner): Promise<B
           fore.lerp(loose(dir.fore), w);
           thumb.normalize().lerp(new THREE.Vector3(a.side === 'left' ? -1 : 1, 0, -1).applyQuaternion(body.chestTurn), w);
         }
+        if (body.limp) poseCollar(a, body.chestTurn, upper);
         poseArm(a, body.chestTurn, upper, fore, fore.clone(), thumb);
       }
     },

@@ -51,12 +51,12 @@ export const SHAPES: Record<PunchKind, Record<Side, Shape>> = {
   hook: {
     left: {
       load: { hips: -28, chest: -12, drop: 0.055, side: 4 },
-      hit: { hips: -72, chest: -68, drop: 0.035, leftFoot: -80, leftHeel: 18, rightHeel: 5 },
+      hit: { hips: -58, chest: -42, drop: 0.035, leftFoot: -68, leftHeel: 18, rightHeel: 5 },
       fist: [0.24, -0.13, 0.14], via: [0.32, -0.02, -0.12], elbow: 100,
     },
     right: {
       load: { hips: -46, chest: -52, drop: 0.055, side: -4 },
-      hit: { hips: 18, chest: 42, lean: 6, drop: 0.02, leftFoot: -15, rightFoot: -5, rightHeel: 14 },
+      hit: { hips: 14, chest: 28, lean: 6, drop: 0.02, leftFoot: -15, rightFoot: -5, rightHeel: 14 },
       fist: [0.24, -0.13, 0.1], via: [0.32, -0.02, -0.12], elbow: 100,
     },
   },
@@ -81,7 +81,7 @@ const COVER = new THREE.Vector3(0.16, -0.1, 0.12);
 const DOWN = new THREE.Vector3(0.3, -1, -0.1);
 const ELBOW: Record<PunchKind, THREE.Vector3> = {
   straight: new THREE.Vector3(0.45, -1, 0),
-  hook: new THREE.Vector3(1, 0.5, -0.1),
+  hook: new THREE.Vector3(1, -0.5, 0), // siku setinggi bahu saat kena, bukan di atasnya
   uppercut: new THREE.Vector3(0.15, -1, -0.2),
 };
 
