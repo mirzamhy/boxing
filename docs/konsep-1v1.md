@@ -162,7 +162,9 @@ Coba dengan rekaman: `/tanding?video=/local/latihan-12des.mp4`. Tombol di berand
   - peta ring dengan pita merah dan kuning, garis kotak lantai, titikmu berkedip putih di dekat batas;
   - kamera kecil di pojok kiri bawah.
 - **Model petinju** dipisah ke `apps/web/src/avatar/boxer.ts`, dipakai oleh `/avatar` dan `/tanding`. Bot digerakkan dengan titik buatan (`applyPoints`), bukan kamera.
-- **Belum:** pilihan "kamera tetap", stamina dan guard pecah di tanding, beberapa ronde, knockdown, bot yang menghindar, dan main online.
+- **Bot terdorong dan jatuh** (`apps/web/src/match/react.ts`): pukulan dengan damage 7 ke atas mendorong bot mundur paling jauh 0,4 m, dan bot jatuh telentang saat KO. Hanya tampilan, nyawa dan jarak tidak berubah. Rinciannya di `docs/avatar.md`.
+- **Kuda-kuda dan pukulan bot** (`apps/web/src/match/bot-pose.ts`): orthodox, dengan bentuk jab, straight, hook, dan uppercut dari studi tinju. Sarung pemain ikut melengkung saat hook dan naik saat uppercut (`player-glove.ts`). Rinciannya di `docs/avatar.md`.
+- **Belum:** pilihan "kamera tetap", stamina dan guard pecah di tanding, beberapa ronde, knockdown (jatuh lalu bangun lagi), bot yang menghindar, dan main online.
 
 ## 6. Yang perlu dibuat (urutan)
 
