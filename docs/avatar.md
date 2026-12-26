@@ -6,8 +6,9 @@ Status: percobaan dengan model petinju sendiri.
 
 ## Model petinju
 
-- File: `apps/web/public/models/petinju.glb` (11,4 MB, 379 ribu segitiga, tinggi 1,78 m). Satu file untuk dua sudut ring; warna merah atau biru dipasang di `createBoxer`.
+- File: `apps/web/public/models/petinju.glb` (11,4 MB, 382 ribu segitiga, tinggi 1,78 m). Satu file untuk dua sudut ring; warna merah atau biru dipasang di `createBoxer`.
 - Badan dan kepala: manekin pria semi realistis dari repo `3d-studio-lab`, dengan rambut French crop (P7). Matanya terpejam, tanpa bola mata.
+- Otot: dibentuk dari rata-rata lingkar badan tiga petinju (Mayweather, Hatton, Braddock) yang diskalakan ke 1,78 m. Lengan atas 34 cm, leher 39 cm. Rinciannya di `3d-studio-lab/models/manekin/petinju/otot.py`. Kekencangan otot dada dan punggung disetel dengan mata.
 - Perlengkapan: sarung tinju, singlet, celana pendek, dan sepatu tinju. Ukuran dan warna sarung mengikuti model lama.
 - Dibuat di `3d-studio-lab/models/manekin/petinju` dengan `python buat_petinju.py`. Gaya rambut lain: `python buat_petinju.py <keluaran.glb> P3` (pilihan: P3, P7, P8, P11, P12, P14).
 - Model lama (`petinju-merah.glb`, `petinju-biru.glb`) masih ada di folder yang sama tetapi tidak dipakai lagi.
@@ -64,11 +65,16 @@ Kodenya di `apps/web/src/match/bot-pose.ts` (bentuk dan waktu) dan `applyBody` d
 | Uppercut kanan: lutut, pinggul, bahu | 152,3° / 158,3° / 64,2° | 152° / 164° / 68° |
 | Straight kanan: kecepatan tangan | 7,3 m/s | 6,1 m/s |
 | Uppercut kanan: kecepatan tangan | 9,9 m/s | 7,3 m/s |
+| Hook: lengan atas terhadap badan | rata-rata 72 sampai 77° | sekitar 90° |
 | Siku straight, hook, uppercut | 180°, sekitar 90°, 90° | 172°, 100°, 90° |
+
+Hook: siku setinggi bahu saat kena, tidak di atasnya dan tidak di belakang garis dada. Studinya memukul samsak dan tidak menjelaskan cara mengukur sudut bahu; bot dibuat lebih tinggi karena sasarannya kepala.
+
+Selangka ikut bergerak bersama lengan (`poseCollar`), jadi bahu tetap berbentuk saat lengan terangkat. Angkanya sama dengan rangka manekin: naik paling banyak 20°, maju 12°, mundur 8°.
 
 Lutut straight kanan lebih tertekuk dari studi karena tumitnya dibiarkan terangkat.
 
-Acuan: [Xu, Mao, Xi 2024](https://www.frontiersin.org/articles/10.3389/fspor.2024.1441470) (20 petinju, angka sendi), [kuda-kuda](https://expertboxing.com/the-perfect-boxing-stance), [jab](https://expertboxing.com/how-to-throw-a-jab), dan [uppercut](https://expertboxing.com/how-to-throw-an-uppercut). Siku straight dan hook dari cuplikan tesis dan halaman latihan, bukan dari studi itu.
+Acuan: [Xu, Mao, Xi 2024](https://www.frontiersin.org/articles/10.3389/fspor.2024.1441470) (20 petinju, angka sendi), [kuda-kuda](https://expertboxing.com/the-perfect-boxing-stance), [jab](https://expertboxing.com/how-to-throw-a-jab), dan [uppercut](https://expertboxing.com/how-to-throw-an-uppercut). Siku straight dan hook dari cuplikan tesis dan halaman latihan, bukan dari studi itu. Lengan atas hook dari cuplikan [studi teknik hook](https://core.ac.uk/download/228083302.pdf) (8 petinju).
 
 Sarung pemain di tanding ada di `apps/web/src/match/player-glove.ts`: straight lurus, hook melengkung dari samping, uppercut turun lalu naik ke bawah dagu.
 
@@ -84,8 +90,22 @@ Kamera kurang membaca lengan yang lurus ke arah kamera, jadi jab dari kamera saj
 
 Pose pukulan (arah dalam ruang badan): jab lurus ke depan setinggi bahu sedikit ke tengah; hook siku ke samping setinggi bahu dengan lengan bawah melintang ke tengah; uppercut siku di bawah dengan lengan bawah naik ke depan. Badan ikut berputar 18° ke arah tangan yang memukul.
 
+### Batas gerak lengan
+
+Kamera sering salah baca saat tangan menutup muka atau badan keluar gambar. Supaya avatar tidak ikut salah (`steady.ts`, `boxer.ts`):
+
+- Kerangka yang menyangkut di muka dibuang: lebar bahu mendadak kurang dari separuh biasanya, atau hidung kurang dari 0,15 lebar bahu di atas garis bahu. Pose terakhir ditahan, lalu kedua tangan kembali ke guard dalam sekitar setengah detik.
+- Tangan yang tidak terlihat (keyakinan kamera di bawah 0,3 sampai 0,6) kembali ke guard. Tangan yang turun keluar gambar tetap diikuti.
+- Bahu dibatasi seperti orang: ke belakang 60° saat lengan di bawah dan 45° saat terangkat ke samping, putar luar 90°, putar dalam 70°.
+- Sarung, siku, dan lengan bawah tidak masuk badan, kepala, atau lengan satunya. Di luar pukulan kedua lengan tidak menyilang.
+
+Dicek pada rekaman latihan (665 potongan): tidak ada sendi yang lewat batas. Sentuhan paling dalam 11 mm tanpa pukulan dan 19 mm saat pukulan, dari tiap potongan keempat.
+
+Acuan: [rentang gerak bahu](https://pmc.ncbi.nlm.nih.gov/articles/PMC7549223), [Healthline](https://www.healthline.com/health/shoulder-range-of-motion), dan [Physiopedia, ke belakang saat terangkat](https://www.physio-pedia.com/Goniometry:_Shoulder_Horizontal_Abduction).
+
 ## Yang belum
 
+- Saat kamera salah baca, avatar menahan pose atau guard, jadi sebentar tidak meniru gerakan asli.
 - Bantuan baru muncul setelah pukulan terdeteksi, jadi animasinya sedikit terlambat dari gerakan asli.
 - Kuda-kuda hanya dipakai bot di tanding. Di halaman avatar kaki model masih berdiri sejajar.
 - Pemain yang KO: belum ada gerakan jatuh dari sudut pandang mata.
